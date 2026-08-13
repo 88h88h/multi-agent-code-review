@@ -1,0 +1,9 @@
+# Self-contained dependency list for this project specifically — anyone
+# cloning just this repo (a recruiter, a Docker build, a future you on a
+# different machine) can `pip install -r requirements.txt` and have
+# everything needed, without the rest of the parent learning folder.
+
+langgraph
+langchain-google-genai    # LangGraph -> Gemini adapter
+pydantic
+python-dotenv              # loads GOOGLE_API_KEY from .env instead of hardcoding secrets
