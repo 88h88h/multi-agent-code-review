@@ -17,6 +17,7 @@ from dotenv import load_dotenv
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langgraph.graph import END, START, StateGraph
 
+from agents.knowledge_base import retrieve_similar_patterns
 from agents.schemas import AggregatedReview, ReviewResult
 
 load_dotenv()
@@ -37,6 +38,11 @@ following code SPECIFICALLY for security vulnerabilities: injection attacks, \
 unsafe deserialization, hardcoded secrets, missing input validation, auth/authz \
 issues. Ignore style and test coverage — that is not your job. Be specific and concise.
 
+For reference, here are known vulnerability patterns retrieved as potentially \
+relevant to this code (use them as grounding context, not as a checklist to \
+force-fit — they may or may not actually apply):
+{retrieved_context}
+
 Code:
 {code}
 """
@@ -52,7 +58,15 @@ Code:
 
 
 def security_review_node(state: ReviewState) -> dict:
-    result = structured_llm.invoke(SECURITY_PROMPT.format(code=state["code"]))
+    # RAG step: retrieve known vulnerability patterns similar to this code
+    # from the pgvector-backed knowledge base, BEFORE asking the LLM to
+    # judge it. This is the actual retrieval-then-generate mechanism —
+    # not just "a vector DB exists somewhere in the project."
+    patterns = retrieve_similar_patterns(state["code"])
+    retrieved_context = "\n".join(f"- {p['title']}: {p['description']}" for p in patterns)
+
+    prompt = SECURITY_PROMPT.format(code=state["code"], retrieved_context=retrieved_context)
+    result = structured_llm.invoke(prompt)
     return {"security_result": result}
 
 
