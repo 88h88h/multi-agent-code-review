@@ -13,8 +13,9 @@ enforces on a normal codebase, applied to agent behavior instead.
 ## Status: actively in progress
 
 This is a real, incrementally-built system, not a finished showcase — commit
-history reflects actual development, not a single dump. Current state:
+history reflects actual development, not a single dump.
 
+### Done
 - ✅ Multi-agent orchestration: a Security Reviewer and a Test Coverage
   Analyst run **in parallel** (LangGraph fan-out/fan-in), an aggregator
   combines their findings
@@ -30,10 +31,33 @@ history reflects actual development, not a single dump. Current state:
   that's the verdict; when they disagree, it escalates to a human instead of
   silently trusting either one. Results persist to Postgres for the deploy
   gate to compare against later.
-- ⏳ The eval-gated deploy mechanism (the centerpiece)
-- ⏳ Prompt-injection guardrail on the Security Reviewer (queued — natural
-  fit given it reviews untrusted code, deliberately sequenced after tracing/eval)
-- ⏳ Langfuse instrumentation, Streamlit demo dashboard, public deployment
+
+### Roadmap (in order)
+1. ⏳ **Eval-gated deploy mechanism** (the centerpiece) — a new agent version
+   can't ship unless it scores at or above the current baseline on the
+   labeled eval set, the same discipline a test suite enforces on a normal
+   codebase, applied to agent behavior. Uses the current 2-agent system as
+   the v1 baseline.
+2. ⏳ **Tool calling** — agents call real tools (static analysis, actual test
+   execution) instead of only reasoning over pasted code as text. Built as
+   v2 and run through the deploy gate for a genuine before/after comparison,
+   not a synthetic one.
+3. ⏳ **GitHub PR integration** — review a real PR's diff via the GitHub API
+   and post findings as an actual PR comment, behind a human-approval gate
+   before anything gets posted.
+4. ⏳ **AWS Lambda deployment** — FastAPI + Mangum adapter + API Gateway +
+   Lambda, deployed via AWS SAM (Infrastructure as Code, not console
+   clicking). Postgres migrated to Neon (Lambda can't reach a locally-hosted
+   database). Streamlit demo dashboard hosted separately on Render, calling
+   out to the Lambda-hosted API.
+
+### Deferred, not dropped
+- Prompt-injection guardrail on the Security Reviewer — natural fit given
+  it reviews untrusted code
+- Token/cost tracking per agent step
+- Langfuse instrumentation on top of the hand-built tracing
+- Dynamic supervisor routing — only makes sense once there's a 3rd+
+  specialist agent to route between; revisit then
 
 ## Architecture
 
@@ -79,7 +103,11 @@ sequentially.
   project already needs Postgres for trace storage, and pgvector means one
   database does both jobs instead of running two separate stateful systems
 - **Pydantic** — structured output validation for every agent response
-- Langfuse, Streamlit, Docker (app container) — planned, not yet wired in
+- **Planned:** FastAPI + Mangum (Lambda-compatible API layer), AWS Lambda +
+  API Gateway + SAM (deployment, chosen for a genuinely free-forever tier
+  vs. most AWS compute which is only free for a new account's first 12
+  months), Neon (serverless Postgres for the deployed environment), GitHub
+  API (real PR review/comments), Langfuse, Streamlit
 
 ## Running it locally
 
