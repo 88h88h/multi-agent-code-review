@@ -40,3 +40,9 @@ class AggregatedReview(BaseModel):
     security_findings: list[Finding]
     test_coverage_findings: list[Finding]
     overall_summary: str
+
+
+class JudgeVerdict(BaseModel):
+    """LLM-as-judge output for the eval harness — see eval/scorers.py."""
+    matches: bool = Field(description="Whether the reviewer's findings correctly identify the expected issue")
+    reasoning: str = Field(description="One sentence explaining the verdict")

@@ -18,6 +18,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from langgraph.graph import END, START, StateGraph
 
 from agents.knowledge_base import retrieve_similar_patterns
+from agents.resilience import invoke_structured
 from agents.schemas import AggregatedReview, ReviewResult
 from agents.tracing import traced
 
@@ -31,7 +32,13 @@ class ReviewState(TypedDict):
     final_review: Optional[AggregatedReview]
 
 
-llm = ChatGoogleGenerativeAI(model="gemini-3.5-flash")
+llm = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite")
+# Switched from gemini-3.5-flash after hitting its free-tier quota mid-
+# development: 20 requests/DAY, not per-minute — retry-with-backoff can't
+# fix a daily cap. The lite tier has independent, more generous quota and
+# verified structured-output parsing works identically. Still a specific
+# numbered version, not a "-latest" alias — the eval-gate reasoning still
+# applies.
 structured_llm = llm.with_structured_output(ReviewResult)
 
 SECURITY_PROMPT = """You are a security-focused code reviewer. Review the \
@@ -68,13 +75,13 @@ def security_review_node(state: ReviewState) -> dict:
     retrieved_context = "\n".join(f"- {p['title']}: {p['description']}" for p in patterns)
 
     prompt = SECURITY_PROMPT.format(code=state["code"], retrieved_context=retrieved_context)
-    result = structured_llm.invoke(prompt)
+    result = invoke_structured(structured_llm, prompt)
     return {"security_result": result}
 
 
 @traced("test_coverage_review")
 def test_coverage_node(state: ReviewState) -> dict:
-    result = structured_llm.invoke(TEST_COVERAGE_PROMPT.format(code=state["code"]))
+    result = invoke_structured(structured_llm, TEST_COVERAGE_PROMPT.format(code=state["code"]))
     return {"test_coverage_result": result}
 
 

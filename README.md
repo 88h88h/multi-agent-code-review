@@ -24,7 +24,12 @@ history reflects actual development, not a single dump. Current state:
 - ✅ Postgres-backed tracing: every node run (which node, latency, input/output
   summary, success/failure) is logged automatically via a `@traced(...)`
   decorator — no manual logging calls scattered through the agent logic
-- ⏳ Labeled evaluation harness + regression scoring
+- ✅ Dual-scorer evaluation harness: a labeled dataset (4 examples, including
+  a deliberately clean one for false-positive testing) is scored by both a
+  cheap keyword matcher and a separate LLM-as-judge call. When they agree,
+  that's the verdict; when they disagree, it escalates to a human instead of
+  silently trusting either one. Results persist to Postgres for the deploy
+  gate to compare against later.
 - ⏳ The eval-gated deploy mechanism (the centerpiece)
 - ⏳ Prompt-injection guardrail on the Security Reviewer (queued — natural
   fit given it reviews untrusted code, deliberately sequenced after tracing/eval)
@@ -61,10 +66,14 @@ sequentially.
 ## Tech stack
 
 - **LangGraph** — multi-agent orchestration
-- **Gemini** (`langchain-google-genai`) — the underlying LLM, pinned to a
-  specific numbered model version (not a floating "latest" alias), so that
-  future eval-score changes can be attributed to actual code changes rather
-  than a silent model swap underneath the project
+- **Gemini** (`langchain-google-genai`), specifically `gemini-3.5-flash-lite`
+  — pinned to a specific numbered version (not a floating "latest" alias),
+  so future eval-score changes can be attributed to actual code changes
+  rather than a silent model swap. Running on the `-lite` tier deliberately:
+  the full `flash` tier's free quota is a hard 20 requests/DAY (not per-
+  minute), discovered mid-development when the eval harness's several
+  calls-per-example exhausted it; `-lite` has independent, more generous
+  quota with identical structured-output behavior
 - **PostgreSQL + pgvector** — the vector store for the security knowledge
   base. Chosen deliberately over a standalone library like FAISS: this
   project already needs Postgres for trace storage, and pgvector means one
@@ -86,6 +95,7 @@ cp .env.example .env
 docker compose up -d              # starts pgvector-enabled Postgres
 python agents/knowledge_base.py   # creates the knowledge-base schema and seeds it once
 python try_reviewer.py            # agent_traces table auto-creates on first import
+python -m eval.harness            # runs the labeled eval set, prints + persists a score
 ```
 
 ## Why this project

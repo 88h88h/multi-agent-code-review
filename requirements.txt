@@ -5,6 +5,7 @@
 
 langgraph
 langchain-google-genai    # LangGraph -> Gemini adapter
+google-genai               # used directly (not just via langchain) in knowledge_base.py + resilience.py
 pydantic
 python-dotenv              # loads GOOGLE_API_KEY from .env instead of hardcoding secrets
 
