@@ -19,6 +19,7 @@ from langgraph.graph import END, START, StateGraph
 
 from agents.knowledge_base import retrieve_similar_patterns
 from agents.schemas import AggregatedReview, ReviewResult
+from agents.tracing import traced
 
 load_dotenv()
 
@@ -57,6 +58,7 @@ Code:
 """
 
 
+@traced("security_review")
 def security_review_node(state: ReviewState) -> dict:
     # RAG step: retrieve known vulnerability patterns similar to this code
     # from the pgvector-backed knowledge base, BEFORE asking the LLM to
@@ -70,11 +72,13 @@ def security_review_node(state: ReviewState) -> dict:
     return {"security_result": result}
 
 
+@traced("test_coverage_review")
 def test_coverage_node(state: ReviewState) -> dict:
     result = structured_llm.invoke(TEST_COVERAGE_PROMPT.format(code=state["code"]))
     return {"test_coverage_result": result}
 
 
+@traced("aggregate")
 def aggregate_node(state: ReviewState) -> dict:
     # Plain Python merge, not another LLM call — fewer moving parts, fully
     # deterministic, and one fewer API call while everything else settles.

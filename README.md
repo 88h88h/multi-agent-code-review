@@ -21,9 +21,13 @@ history reflects actual development, not a single dump. Current state:
 - ✅ RAG-grounded security review: the Security Reviewer retrieves similar
   known vulnerability patterns from a pgvector-backed knowledge base before
   judging new code, instead of reasoning from parametric knowledge alone
-- ⏳ Postgres-backed tracing of every agent step (in progress)
+- ✅ Postgres-backed tracing: every node run (which node, latency, input/output
+  summary, success/failure) is logged automatically via a `@traced(...)`
+  decorator — no manual logging calls scattered through the agent logic
 - ⏳ Labeled evaluation harness + regression scoring
 - ⏳ The eval-gated deploy mechanism (the centerpiece)
+- ⏳ Prompt-injection guardrail on the Security Reviewer (queued — natural
+  fit given it reviews untrusted code, deliberately sequenced after tracing/eval)
 - ⏳ Langfuse instrumentation, Streamlit demo dashboard, public deployment
 
 ## Architecture
@@ -80,8 +84,8 @@ cp .env.example .env
 # plus a DATABASE_URL if running the knowledge base — see docker-compose.yml
 
 docker compose up -d              # starts pgvector-enabled Postgres
-python agents/knowledge_base.py   # creates the schema and seeds it once
-python try_reviewer.py
+python agents/knowledge_base.py   # creates the knowledge-base schema and seeds it once
+python try_reviewer.py            # agent_traces table auto-creates on first import
 ```
 
 ## Why this project
