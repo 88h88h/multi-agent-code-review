@@ -96,11 +96,30 @@ history reflects actual development, not a single dump.
   a genuine limitation of running search-based optimizers against a free
   API tier, not a quality signal.
 
+- ✅ **GitHub PR integration** — `review_pr.py` + `agents/github_tools.py`
+  call the real GitHub REST API directly (no wrapper SDK): fetch a real
+  PR's changed files, extract each file's added lines, run them through
+  the existing multi-agent pipeline, and post the findings as an actual
+  PR comment — gated behind an explicit y/n confirmation, nothing posts
+  automatically. Verified end-to-end against a real PR
+  ([#1](https://github.com/88h88h/multi-agent-code-review/pull/1)) opened
+  against this repo's own `demo/` branch via the same API.
+- ✅ **Real test-coverage tooling, bundled into the same phase** — the
+  Test Coverage specialist's tool-calling gap (deferred back when it was
+  first built, since the eval snippets had no accompanying tests) is
+  closed now that a real PR provides a real module *and* its real test
+  file side by side. `agents/tools.py`'s `run_pytest_coverage` runs actual
+  `pytest --cov`, and its output gets appended into what `run_review()`
+  reviews for that file — genuine tool calling, wired at the PR-review
+  layer rather than forced into the snippet-only `context_providers`
+  abstraction the other specialists use (documented as a deliberate
+  architectural note, not a hidden inconsistency). Verified on a demo
+  module with a real, deliberate coverage gap (an untested
+  `ValueError` branch): the specialist correctly flagged it as a HIGH
+  finding using the real coverage data, not a guess.
+
 ### Roadmap (in order)
-1. ⏳ **GitHub PR integration** — review a real PR's diff via the GitHub API
-   and post findings as an actual PR comment, behind a human-approval gate
-   before anything gets posted.
-2. ⏳ **AWS Lambda deployment** — FastAPI + Mangum adapter + API Gateway +
+1. ⏳ **AWS Lambda deployment** — FastAPI + Mangum adapter + API Gateway +
    Lambda, deployed via AWS SAM (Infrastructure as Code, not console
    clicking). Postgres migrated to Neon (Lambda can't reach a locally-hosted
    database). Streamlit demo dashboard hosted separately on Render, calling
@@ -176,11 +195,16 @@ always being the full static set.
 - **DSPy** — programmatic prompt optimization (`Signature` + `Predict` +
   `BootstrapFewShot`/`MIPROv2`) against the eval harness's own scorers,
   as an alternative to hand-editing prompt strings — see `eval/dspy_optimize.py`
+- **GitHub REST API** — called directly (no wrapper SDK) to fetch a real
+  PR's changed files and post review findings as a real comment, gated
+  behind human approval — see `review_pr.py` + `agents/github_tools.py`
+- **pytest-cov** — real coverage tool calling for the Test Coverage
+  specialist once a PR provides real tests to run, not simulated data
 - **Planned:** FastAPI + Mangum (Lambda-compatible API layer), AWS Lambda +
   API Gateway + SAM (deployment, chosen for a genuinely free-forever tier
   vs. most AWS compute which is only free for a new account's first 12
-  months), Neon (serverless Postgres for the deployed environment), GitHub
-  API (real PR review/comments), Langfuse, Streamlit
+  months), Neon (serverless Postgres for the deployed environment), Langfuse,
+  Streamlit
 
 ## Running it locally
 
@@ -191,13 +215,17 @@ pip install -r requirements.txt
 
 cp .env.example .env
 # then add your own free Gemini API key from aistudio.google.com to .env,
-# plus a DATABASE_URL if running the knowledge base — see docker-compose.yml
+# plus a DATABASE_URL if running the knowledge base — see docker-compose.yml.
+# For review_pr.py, also add GITHUB_TOKEN: a fine-grained personal access
+# token scoped to just this repo, with Pull requests (read/write) and
+# Contents (read/write) permissions.
 
 docker compose up -d              # starts pgvector-enabled Postgres
 python agents/knowledge_base.py   # creates the knowledge-base schema and seeds it once
 python try_reviewer.py            # agent_traces table auto-creates on first import
 python -m eval.harness            # runs the labeled eval set, prints + persists a score
 python -m eval.deploy_gate        # runs the eval-gate: approve or block vs. the current baseline
+python review_pr.py <pr_number>   # reviews a real PR's diff, asks before posting a comment
 ```
 
 ## Why this project

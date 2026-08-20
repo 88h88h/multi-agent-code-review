@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 .env
 .pytest_cache/
+.coverage
 *.egg-info/
 .DS_Store
 Thumbs.db

@@ -112,3 +112,48 @@ def format_flake8_findings(findings: list[dict]) -> str:
         f"- line {f['line_number']} ({f['code']}): {f['message']}"
         for f in findings
     )
+
+
+# Name                 Stmts   Miss  Cover   Missing
+# demo\calculator.py       6      1    83%   12
+# pytest-cov's term-missing table row for one file. Anchored on a ".py"
+# suffix so the TOTAL row (no extension) never matches -- no separate
+# exclusion check needed.
+_COVERAGE_LINE_RE = re.compile(r"^(\S+\.py)\s+(\d+)\s+(\d+)\s+(\d+)%\s*(.*)$")
+
+
+def run_pytest_coverage(cov_target: str, test_path: str, cwd: str) -> dict | None:
+    """
+    Unlike bandit/flake8 above, this can't run on a pasted snippet in a
+    temp file -- coverage needs the real module and its real test file
+    living side by side in an actual repo, so it takes a working directory
+    instead. `cov_target` is a dotted module path (e.g. "demo.calculator"),
+    `test_path` the test file to run, both relative to `cwd`.
+    """
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", f"--cov={cov_target}", "--cov-report=term-missing", test_path],
+        capture_output=True, text=True, cwd=cwd,
+    )
+    for line in result.stdout.splitlines():
+        match = _COVERAGE_LINE_RE.match(line.strip())
+        if match:
+            _, stmts, missed, covered_pct, missing_lines = match.groups()
+            return {
+                "stmts": int(stmts),
+                "missed": int(missed),
+                "covered_pct": int(covered_pct),
+                "missing_lines": missing_lines.strip(),
+            }
+    return None
+
+
+def format_coverage_findings(coverage: dict | None) -> str:
+    if coverage is None:
+        return "(no coverage data available for this file)"
+    if coverage["missed"] == 0:
+        return f"100% line coverage ({coverage['stmts']} statements, all covered)."
+    return (
+        f"{coverage['covered_pct']}% line coverage ({coverage['missed']} of "
+        f"{coverage['stmts']} statements uncovered). Uncovered line(s): "
+        f"{coverage['missing_lines']}"
+    )

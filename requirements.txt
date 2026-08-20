@@ -20,3 +20,8 @@ flake8                      # standard Python style/convention linter; same stat
 # Prompt optimization — see eval/dspy_optimize.py:
 dspy                        # Signature/Predict/optimizer framework for programmatic (not hand-tuned) prompting
 optuna                      # MIPROv2's optional trial-search dependency; not needed for BootstrapFewShot alone
+
+# GitHub PR integration — see review_pr.py + agents/github_tools.py:
+requests                    # direct GitHub REST API calls, no wrapper SDK (same reasoning as google-genai)
+pytest                      # runs the demo/ test fixture for real coverage data
+pytest-cov                  # agents/tools.py's run_pytest_coverage — genuine tool calling, not simulated

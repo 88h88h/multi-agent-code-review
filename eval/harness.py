@@ -36,8 +36,15 @@ def resolve_verdict(example_name: str, keyword_verdict: bool, judge_verdict: boo
 
     print(f"\n[!] Scorers disagree on '{example_name}': keyword={keyword_verdict}, llm_judge={judge_verdict}")
     if sys.stdin.isatty():
-        answer = input("Human review needed — does this example pass? (y/n): ").strip().lower()
-        return answer == "y"
+        try:
+            answer = input("Human review needed — does this example pass? (y/n): ").strip().lower()
+            return answer == "y"
+        except EOFError:
+            # isatty() can report True even when no line is actually
+            # readable — same conservative fallback as the non-interactive
+            # branch below, not a crash (hit for real in review_pr.py).
+            print("\nNo input available despite an apparent tty — defaulting to FAIL (conservative).")
+            return False
     print("No interactive terminal available — defaulting to FAIL (conservative).")
     return False
 
