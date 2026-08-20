@@ -34,7 +34,7 @@ def resolve_verdict(example_name: str, keyword_verdict: bool, judge_verdict: boo
     if keyword_verdict == judge_verdict:
         return keyword_verdict
 
-    print(f"\n⚠  Scorers disagree on '{example_name}': keyword={keyword_verdict}, llm_judge={judge_verdict}")
+    print(f"\n[!] Scorers disagree on '{example_name}': keyword={keyword_verdict}, llm_judge={judge_verdict}")
     if sys.stdin.isatty():
         answer = input("Human review needed — does this example pass? (y/n): ").strip().lower()
         return answer == "y"
