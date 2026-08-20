@@ -31,17 +31,23 @@ history reflects actual development, not a single dump.
   that's the verdict; when they disagree, it escalates to a human instead of
   silently trusting either one. Results persist to Postgres for the deploy
   gate to compare against later.
+- ✅ **Eval-gated deploy mechanism** (the centerpiece): every deployment
+  candidate is identified by its exact git commit hash, run through the
+  eval harness, and compared against the current approved baseline stored
+  in Postgres. Meets or beats the baseline → approved, becomes the new
+  baseline. Regresses → blocked, non-zero exit, nothing ships. Verified
+  both directions for real: a clean run approved as the first baseline at
+  100%, then a deliberately regressed candidate (security prompt told to
+  ignore SQL injection, committed on a throwaway branch, never merged) was
+  correctly blocked at 75% against that same baseline.
 
 ### Roadmap (in order)
-1. ⏳ **Eval-gated deploy mechanism** (the centerpiece) — a new agent version
-   can't ship unless it scores at or above the current baseline on the
-   labeled eval set, the same discipline a test suite enforces on a normal
-   codebase, applied to agent behavior. Uses the current 2-agent system as
-   the v1 baseline.
-2. ⏳ **Tool calling** — agents call real tools (static analysis, actual test
-   execution) instead of only reasoning over pasted code as text. Built as
-   v2 and run through the deploy gate for a genuine before/after comparison,
-   not a synthetic one.
+1. ⏳ **Tool calling** — agents call real tools (static analysis, actual test
+   execution) instead of only reasoning over pasted code as text. Run
+   through the deploy gate for a genuine before/after comparison.
+2. ⏳ **DSPy prompt optimization** — programmatically tune the specialist
+   prompts against the existing labeled eval set instead of hand-editing
+   them, with the optimized version tested through the same deploy gate.
 3. ⏳ **GitHub PR integration** — review a real PR's diff via the GitHub API
    and post findings as an actual PR comment, behind a human-approval gate
    before anything gets posted.
@@ -52,8 +58,10 @@ history reflects actual development, not a single dump.
    out to the Lambda-hosted API.
 
 ### Deferred, not dropped
-- Prompt-injection guardrail on the Security Reviewer — natural fit given
-  it reviews untrusted code
+- Chain-of-thought prompting for the specialists
+- Prompt-injection guardrail + PII detection on the Security Reviewer
+  (hand-built first, NeMo Guardrails layered on top later — same pattern
+  as Langfuse over hand-built tracing)
 - Token/cost tracking per agent step
 - Langfuse instrumentation on top of the hand-built tracing
 - Dynamic supervisor routing — only makes sense once there's a 3rd+
@@ -124,6 +132,7 @@ docker compose up -d              # starts pgvector-enabled Postgres
 python agents/knowledge_base.py   # creates the knowledge-base schema and seeds it once
 python try_reviewer.py            # agent_traces table auto-creates on first import
 python -m eval.harness            # runs the labeled eval set, prints + persists a score
+python -m eval.deploy_gate        # runs the eval-gate: approve or block vs. the current baseline
 ```
 
 ## Why this project
@@ -132,5 +141,6 @@ Most AI-agent portfolios demonstrate "an agent that does X." This one is
 built to demonstrate the layers most of those skip: is the agent's
 reasoning grounded in something concrete, or just vibes? And how do you
 know a change to an agent's prompts or logic made it *better*, not worse,
-before it ships? That second question is what the eval-gate mechanism (in
-progress) answers.
+before it ships? That second question is what the eval-gate mechanism
+answers — verified against both a clean deployment and a deliberately
+broken one.
