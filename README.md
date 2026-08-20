@@ -59,6 +59,20 @@ history reflects actual development, not a single dump.
   that the supervisor correctly skipped Security (no user input/IO
   surface) while still running Test Coverage and Style — proof the routing
   is genuinely dynamic, not just always running everything regardless.
+- ✅ **LLD/HLD hardening pass**: a self-review of the codebase against
+  SOLID principles and system-design fundamentals surfaced two honest,
+  real gaps — both fixed. `agents/reviewer.py` had accumulated graph
+  wiring + all prompts + all node functions into one file (an SRP
+  violation); split into `prompts.py` (templates), `specialists.py` (a
+  data-driven specialist registry + a generic node builder), `llm.py`
+  (shared client), and `graph.py` (just the wiring). Adding a specialist
+  used to mean editing 3 existing places (an Open/Closed violation) —
+  now it means adding one registry entry. The same registry refactor also
+  enabled genuine **graceful degradation**: each specialist's execution is
+  isolated, so one LLM call failing no longer discards results from
+  specialists that succeeded — verified by deliberately forcing a real
+  failure and confirming the other two specialists still completed
+  normally.
 
 ### Roadmap (in order)
 1. ⏳ **DSPy prompt optimization** — programmatically tune the specialist
