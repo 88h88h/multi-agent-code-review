@@ -1,15 +1,15 @@
 """
 Entry point for debugging the multi-agent review graph.
 
-Set a breakpoint inside supervisor_node() to see the routing decision get
-made first, then in any of security_review_node() / test_coverage_node() /
-style_review_node() to watch only the SCHEDULED ones actually execute —
-whichever the supervisor didn't select for this code never runs at all.
-Then step through aggregate_node() and watch it handle a None result for
-any specialist that got skipped.
+Set a breakpoint inside supervisor_node() (agents/graph.py) to see the
+routing decision get made first, then inside the generic node() function
+in make_specialist_node() (agents/specialists.py) to watch only the
+SCHEDULED specialists actually execute — whichever the supervisor didn't
+select for this code never runs at all. Then step through aggregate_node()
+and watch it handle a None result for any specialist that got skipped.
 """
 
-from agents.reviewer import run_review
+from agents.graph import run_review
 
 
 def print_findings(label: str, findings) -> None:

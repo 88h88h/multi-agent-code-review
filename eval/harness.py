@@ -10,7 +10,7 @@ what the eval-gated deploy mechanism (next up) will compare against.
 import sys
 from datetime import datetime, timezone
 
-from agents.reviewer import run_review
+from agents.graph import run_review
 from agents.tracing import get_connection
 from eval.dataset import EVAL_EXAMPLES
 from eval.scorers import keyword_match, llm_judge_match

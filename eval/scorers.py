@@ -19,7 +19,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from agents.resilience import invoke_structured
 from agents.schemas import Finding, JudgeVerdict
 
-_judge_llm = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite")  # see agents/reviewer.py for why -lite
+_judge_llm = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite")  # see agents/llm.py for why -lite
 _structured_judge = _judge_llm.with_structured_output(JudgeVerdict)
 
 JUDGE_PROMPT = """You are evaluating whether a code reviewer correctly identified a known issue.
