@@ -12,3 +12,6 @@ python-dotenv              # loads GOOGLE_API_KEY from .env instead of hardcodin
 # RAG knowledge base (pgvector-backed):
 psycopg[binary]             # sync Postgres driver — no event loop to protect here, see agents/reviewer.py
 pgvector                    # adapter: lets psycopg send/receive Python lists as Postgres `vector` columns
+
+# Tool calling — real static analysis, not just LLM reasoning over text:
+bandit                      # standard Python security static analyzer; parses the AST, never executes the code

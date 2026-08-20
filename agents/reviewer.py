@@ -20,6 +20,7 @@ from langgraph.graph import END, START, StateGraph
 from agents.knowledge_base import retrieve_similar_patterns
 from agents.resilience import invoke_structured
 from agents.schemas import AggregatedReview, ReviewResult
+from agents.tools import format_bandit_findings, run_bandit_scan
 from agents.tracing import traced
 
 load_dotenv()
@@ -51,6 +52,12 @@ relevant to this code (use them as grounding context, not as a checklist to \
 force-fit — they may or may not actually apply):
 {retrieved_context}
 
+A static analysis tool (bandit) was also run directly against this code. \
+Its findings are concrete and code-specific — weigh them more heavily than \
+the general patterns above, but use your own judgment; bandit can have \
+false positives too:
+{bandit_findings}
+
 Code:
 {code}
 """
@@ -74,7 +81,17 @@ def security_review_node(state: ReviewState) -> dict:
     patterns = retrieve_similar_patterns(state["code"])
     retrieved_context = "\n".join(f"- {p['title']}: {p['description']}" for p in patterns)
 
-    prompt = SECURITY_PROMPT.format(code=state["code"], retrieved_context=retrieved_context)
+    # Tool-calling step: run a REAL static analyzer against this specific
+    # code, not just reasoning over it as text. Always-run for now (not an
+    # agent-decided call) — same "retrieve first, reason second" shape as
+    # the RAG step above, just with a tool instead of a vector search.
+    bandit_findings = format_bandit_findings(run_bandit_scan(state["code"]))
+
+    prompt = SECURITY_PROMPT.format(
+        code=state["code"],
+        retrieved_context=retrieved_context,
+        bandit_findings=bandit_findings,
+    )
     result = invoke_structured(structured_llm, prompt)
     return {"security_result": result}
 
