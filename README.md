@@ -49,6 +49,16 @@ history reflects actual development, not a single dump.
   first genuine (non-synthetic) run through the deploy gate: approved at
   100%, unchanged score but visibly more grounded findings, baseline moved
   to the real commit.
+- ✅ **A real supervisor with dynamic routing** — a 3rd specialist (Style
+  Reviewer, backed by `flake8`) was added specifically to make this
+  meaningful, since routing between "always run both of 2" isn't a real
+  decision. The supervisor reasons about the submitted code and decides
+  which specialists actually apply, via LangGraph's conditional edges
+  (dynamic fan-out, not the static `add_edge` used everywhere else in this
+  project). Deliberately conservative: verified on a trivial pure function
+  that the supervisor correctly skipped Security (no user input/IO
+  surface) while still running Test Coverage and Style — proof the routing
+  is genuinely dynamic, not just always running everything regardless.
 
 ### Roadmap (in order)
 1. ⏳ **DSPy prompt optimization** — programmatically tune the specialist
@@ -70,38 +80,41 @@ history reflects actual development, not a single dump.
   as Langfuse over hand-built tracing)
 - Token/cost tracking per agent step
 - Langfuse instrumentation on top of the hand-built tracing
-- Dynamic supervisor routing — only makes sense once there's a 3rd+
-  specialist agent to route between; revisit then
 
 ## Architecture
 
 ```text
                     Code submitted
                            ↓
-        ┌──────────────────┴──────────────────┐
-        ↓                                      ↓
-  Security Reviewer                   Test Coverage Analyst
-        │                                 (LLM agent,
-        ├─ retrieve similar             runs in parallel)
-        │  patterns (pgvector)                 │
-        ├─ run bandit static                   │
-        │  analysis (real tool)                │
-        ↓                                      ↓
-     (LLM agent, grounded in                    │
-      retrieved context + tool output)          │
-        ↓                                      ↓
-        └──────────────────┬──────────────────┘
+                    Supervisor (LLM)
+              decides which specialists
+              actually apply — conservative
+              by design, skips only when
+              confident a specialist doesn't
+                        fit
+                           ↓
+        (dynamic subset, via conditional edges)
+        ┌───────────────┬───────────────────┐
+        ↓                ↓                    ↓
+  Security          Test Coverage          Style Reviewer
+  Reviewer          Analyst (LLM)          (LLM agent +
+  (LLM + RAG +       agent)                 flake8 tool)
+  bandit tool)
+        ↓                ↓                    ↓
+        └───────────────┬───────────────────┘
                            ↓
                  Aggregator (deterministic
-                  merge, no extra LLM call)
+                  merge, no extra LLM call —
+                  handles any specialist
+                  having been skipped)
                            ↓
                   Combined review output
 ```
 
-The two specialist agents have no dependency on each other — LangGraph
-detects this from the graph structure (both branch from `START`, both feed
-into the same downstream node) and runs them concurrently rather than
-sequentially.
+Whichever specialists the supervisor selects still have no dependency on
+each other — LangGraph runs that subset concurrently, same fan-out
+mechanism as before, just decided dynamically per-request instead of
+always being the full static set.
 
 ## Tech stack
 
@@ -122,6 +135,11 @@ sequentially.
 - **bandit** — real static analysis the Security Reviewer calls directly
   (genuine tool calling, not just LLM reasoning over text). Only parses the
   AST, never executes the reviewed code — no sandboxing needed
+- **flake8** — real style/convention linting the Style Reviewer calls
+  directly, restricted to pycodestyle checks (`--select=E,W`) since
+  pyflakes' undefined-name/unused-import checks fire constantly on
+  isolated snippets that reference names defined elsewhere in a real
+  codebase
 - **Planned:** FastAPI + Mangum (Lambda-compatible API layer), AWS Lambda +
   API Gateway + SAM (deployment, chosen for a genuinely free-forever tier
   vs. most AWS compute which is only free for a new account's first 12
