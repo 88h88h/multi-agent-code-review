@@ -40,18 +40,24 @@ history reflects actual development, not a single dump.
   100%, then a deliberately regressed candidate (security prompt told to
   ignore SQL injection, committed on a throwaway branch, never merged) was
   correctly blocked at 75% against that same baseline.
+- ✅ **Tool calling**: the Security Reviewer runs `bandit` (real static
+  analysis) directly against the submitted code before reasoning about it —
+  genuine agentic behavior, not just an LLM reasoning over pasted text.
+  Bandit's code-specific findings are weighted alongside the RAG-retrieved
+  general patterns, and the LLM is told explicitly to trust the concrete
+  tool output more while still applying its own judgment. This was the
+  first genuine (non-synthetic) run through the deploy gate: approved at
+  100%, unchanged score but visibly more grounded findings, baseline moved
+  to the real commit.
 
 ### Roadmap (in order)
-1. ⏳ **Tool calling** — agents call real tools (static analysis, actual test
-   execution) instead of only reasoning over pasted code as text. Run
-   through the deploy gate for a genuine before/after comparison.
-2. ⏳ **DSPy prompt optimization** — programmatically tune the specialist
+1. ⏳ **DSPy prompt optimization** — programmatically tune the specialist
    prompts against the existing labeled eval set instead of hand-editing
    them, with the optimized version tested through the same deploy gate.
-3. ⏳ **GitHub PR integration** — review a real PR's diff via the GitHub API
+2. ⏳ **GitHub PR integration** — review a real PR's diff via the GitHub API
    and post findings as an actual PR comment, behind a human-approval gate
    before anything gets posted.
-4. ⏳ **AWS Lambda deployment** — FastAPI + Mangum adapter + API Gateway +
+3. ⏳ **AWS Lambda deployment** — FastAPI + Mangum adapter + API Gateway +
    Lambda, deployed via AWS SAM (Infrastructure as Code, not console
    clicking). Postgres migrated to Neon (Lambda can't reach a locally-hosted
    database). Streamlit demo dashboard hosted separately on Render, calling
@@ -78,9 +84,11 @@ history reflects actual development, not a single dump.
         │                                 (LLM agent,
         ├─ retrieve similar             runs in parallel)
         │  patterns (pgvector)                 │
+        ├─ run bandit static                   │
+        │  analysis (real tool)                │
         ↓                                      ↓
-     (LLM agent, grounded                      │
-      in retrieved context)                    │
+     (LLM agent, grounded in                    │
+      retrieved context + tool output)          │
         ↓                                      ↓
         └──────────────────┬──────────────────┘
                            ↓
@@ -111,6 +119,9 @@ sequentially.
   project already needs Postgres for trace storage, and pgvector means one
   database does both jobs instead of running two separate stateful systems
 - **Pydantic** — structured output validation for every agent response
+- **bandit** — real static analysis the Security Reviewer calls directly
+  (genuine tool calling, not just LLM reasoning over text). Only parses the
+  AST, never executes the reviewed code — no sandboxing needed
 - **Planned:** FastAPI + Mangum (Lambda-compatible API layer), AWS Lambda +
   API Gateway + SAM (deployment, chosen for a genuinely free-forever tier
   vs. most AWS compute which is only free for a new account's first 12
