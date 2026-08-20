@@ -48,8 +48,15 @@ def run_eval(version_label: str = "dev") -> float:
 
     for example in EVAL_EXAMPLES:
         review = run_review(example["code"])
-        kw_verdict = keyword_match(example["expected_keywords"], review.security_findings)
-        judge_verdict = llm_judge_match(example["expected_issue"], review.security_findings)
+        # `or []`: security_findings is None if the supervisor decided to
+        # skip the Security Reviewer entirely. Treating that as "no
+        # findings" rather than crashing is also the semantically correct
+        # outcome for scoring — if an eval example expects a security issue
+        # to be caught and the supervisor wrongly skipped Security, that
+        # SHOULD score as a miss, which "no findings" naturally produces.
+        security_findings = review.security_findings or []
+        kw_verdict = keyword_match(example["expected_keywords"], security_findings)
+        judge_verdict = llm_judge_match(example["expected_issue"], security_findings)
         final_verdict = resolve_verdict(example["name"], kw_verdict, judge_verdict)
         results.append(final_verdict)
 

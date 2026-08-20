@@ -1,16 +1,28 @@
 """
 Entry point for debugging the multi-agent review graph.
 
-Set a breakpoint inside security_review_node() AND test_coverage_node() in
-agents/reviewer.py (click left of the line number for each), then run this
-file with the debugger (F5, "Debug: Reviewer Agent" config). Notice which
-breakpoint gets hit first — it's not deterministic which specialist "wins
-the race" to run first, because they're genuinely running independently.
-Then step through aggregate_node() and watch `state` already contain BOTH
-specialist results before that node's code even runs.
+Set a breakpoint inside supervisor_node() to see the routing decision get
+made first, then in any of security_review_node() / test_coverage_node() /
+style_review_node() to watch only the SCHEDULED ones actually execute —
+whichever the supervisor didn't select for this code never runs at all.
+Then step through aggregate_node() and watch it handle a None result for
+any specialist that got skipped.
 """
 
 from agents.reviewer import run_review
+
+
+def print_findings(label: str, findings) -> None:
+    print(f"\n--- {label} ---")
+    if findings is None:
+        print("(supervisor did not run this specialist)")
+        return
+    if not findings:
+        print("(ran, found nothing)")
+        return
+    for finding in findings:
+        print(f"[{finding.severity.value}] {finding.line_hint}: {finding.description}")
+
 
 BUGGY_CODE = """
 def get_user(user_id):
@@ -22,11 +34,6 @@ if __name__ == "__main__":
     review = run_review(BUGGY_CODE)
 
     print("Overall:", review.overall_summary)
-
-    print("\n--- Security findings ---")
-    for finding in review.security_findings:
-        print(f"[{finding.severity.value}] {finding.line_hint}: {finding.description}")
-
-    print("\n--- Test coverage findings ---")
-    for finding in review.test_coverage_findings:
-        print(f"[{finding.severity.value}] {finding.line_hint}: {finding.description}")
+    print_findings("Security findings", review.security_findings)
+    print_findings("Test coverage findings", review.test_coverage_findings)
+    print_findings("Style findings", review.style_findings)

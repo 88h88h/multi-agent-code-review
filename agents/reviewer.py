@@ -1,14 +1,15 @@
 """
-Multi-agent code review graph: two specialist agents run in PARALLEL, then
-an aggregator combines their findings.
+Multi-agent code review graph: a supervisor decides which specialists are
+relevant, the chosen ones run in PARALLEL, then an aggregator combines
+whatever findings came back.
 
-Fan-out / fan-in: START has edges to BOTH specialist nodes, and both
-specialist nodes have edges INTO the same aggregate node. There's no edge
-directly connecting the two specialists to each other, so LangGraph runs
-them concurrently — the aggregator only starts once BOTH have finished.
-Same idea as asyncio.gather() from 02_async_await.py: independent work
-happening at the same time, just expressed as graph shape instead of an
-explicit gather() call.
+Fan-out / fan-in, dynamic version: `add_conditional_edges` replaces the
+static `add_edge(START, ...)` calls this graph used to have. The supervisor
+node runs first, and its ROUTING DECISION (not a hardcoded graph shape)
+determines which subset of {security_review, test_coverage_review,
+style_review} actually run this time — could be all three, could be one.
+Whichever subset gets scheduled still runs concurrently and still funnels
+into the same aggregate node, same underlying mechanism as before.
 """
 
 from typing import Optional, TypedDict
@@ -19,8 +20,13 @@ from langgraph.graph import END, START, StateGraph
 
 from agents.knowledge_base import retrieve_similar_patterns
 from agents.resilience import invoke_structured
-from agents.schemas import AggregatedReview, ReviewResult
-from agents.tools import format_bandit_findings, run_bandit_scan
+from agents.schemas import AggregatedReview, ReviewResult, RoutingDecision
+from agents.tools import (
+    format_bandit_findings,
+    format_flake8_findings,
+    run_bandit_scan,
+    run_flake8_scan,
+)
 from agents.tracing import traced
 
 load_dotenv()
@@ -28,8 +34,10 @@ load_dotenv()
 
 class ReviewState(TypedDict):
     code: str
+    routing_decision: Optional[RoutingDecision]
     security_result: Optional[ReviewResult]
     test_coverage_result: Optional[ReviewResult]
+    style_result: Optional[ReviewResult]
     final_review: Optional[AggregatedReview]
 
 
@@ -41,6 +49,24 @@ llm = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite")
 # numbered version, not a "-latest" alias — the eval-gate reasoning still
 # applies.
 structured_llm = llm.with_structured_output(ReviewResult)
+structured_router = llm.with_structured_output(RoutingDecision)
+
+SUPERVISOR_PROMPT = """You are a routing supervisor for a code review system \
+with three specialists available: Security, Test Coverage, and Style.
+
+Decide which specialists should review the following code. Be CONSERVATIVE:
+if you are not confident a specialist is irrelevant, INCLUDE it anyway —
+skipping a relevant reviewer is a worse failure than running an unnecessary
+one. In practice this means:
+- Skip Security only if the code has clearly no user input, I/O, external
+  data, or credentials involved.
+- Skip Test Coverage only for trivial code with no meaningful testable logic.
+- Style applies to virtually all code — skip it only if there is no code at
+  all to review.
+
+Code:
+{code}
+"""
 
 SECURITY_PROMPT = """You are a security-focused code reviewer. Review the \
 following code SPECIFICALLY for security vulnerabilities: injection attacks, \
@@ -71,6 +97,47 @@ Code:
 {code}
 """
 
+STYLE_PROMPT = """You are a style-and-convention-focused code reviewer. Review \
+the following code SPECIFICALLY for style and convention issues: formatting, \
+naming, readability. Ignore security and test coverage — that is not your job. \
+Be specific and concise.
+
+A style linter (flake8) was also run directly against this code. Its findings \
+are concrete and code-specific — weigh them more heavily than your own general \
+impressions, but use your own judgment; some flagged issues may be reasonable \
+in context:
+{flake8_findings}
+
+Code:
+{code}
+"""
+
+
+@traced("supervisor")
+def supervisor_node(state: ReviewState) -> dict:
+    prompt = SUPERVISOR_PROMPT.format(code=state["code"])
+    decision = invoke_structured(structured_router, prompt)
+    return {"routing_decision": decision}
+
+
+def route_to_specialists(state: ReviewState) -> list[str]:
+    """
+    The conditional-edge routing function: reads the supervisor's decision
+    from state and returns the list of node names to run next. LangGraph
+    schedules exactly this subset — anything not in the returned list
+    simply never runs this time, and the aggregate node only waits on
+    whichever specialists actually got scheduled.
+    """
+    decision = state["routing_decision"]
+    nodes = []
+    if decision.run_security:
+        nodes.append("security_review")
+    if decision.run_test_coverage:
+        nodes.append("test_coverage_review")
+    if decision.run_style:
+        nodes.append("style_review")
+    return nodes
+
 
 @traced("security_review")
 def security_review_node(state: ReviewState) -> dict:
@@ -82,9 +149,10 @@ def security_review_node(state: ReviewState) -> dict:
     retrieved_context = "\n".join(f"- {p['title']}: {p['description']}" for p in patterns)
 
     # Tool-calling step: run a REAL static analyzer against this specific
-    # code, not just reasoning over it as text. Always-run for now (not an
-    # agent-decided call) — same "retrieve first, reason second" shape as
-    # the RAG step above, just with a tool instead of a vector search.
+    # code, not just reasoning over it as text. Always-run once this node
+    # is scheduled (not a further agent-decided call) — same "retrieve
+    # first, reason second" shape as the RAG step above, just with a tool
+    # instead of a vector search.
     bandit_findings = format_bandit_findings(run_bandit_scan(state["code"]))
 
     prompt = SECURITY_PROMPT.format(
@@ -102,29 +170,54 @@ def test_coverage_node(state: ReviewState) -> dict:
     return {"test_coverage_result": result}
 
 
+@traced("style_review")
+def style_review_node(state: ReviewState) -> dict:
+    flake8_findings = format_flake8_findings(run_flake8_scan(state["code"]))
+    prompt = STYLE_PROMPT.format(code=state["code"], flake8_findings=flake8_findings)
+    result = invoke_structured(structured_llm, prompt)
+    return {"style_result": result}
+
+
 @traced("aggregate")
 def aggregate_node(state: ReviewState) -> dict:
     # Plain Python merge, not another LLM call — fewer moving parts, fully
     # deterministic, and one fewer API call while everything else settles.
-    security = state["security_result"]
-    coverage = state["test_coverage_result"]
+    # Any of these three can now be None (the supervisor chose not to run
+    # that specialist), so every access has to handle absence explicitly —
+    # this is exactly why AggregatedReview's fields became Optional.
+    security = state.get("security_result")
+    coverage = state.get("test_coverage_result")
+    style = state.get("style_result")
+
+    summary_parts = []
+    if security:
+        summary_parts.append(f"Security: {security.summary}")
+    if coverage:
+        summary_parts.append(f"Test coverage: {coverage.summary}")
+    if style:
+        summary_parts.append(f"Style: {style.summary}")
+
     final = AggregatedReview(
-        security_findings=security.findings,
-        test_coverage_findings=coverage.findings,
-        overall_summary=f"Security: {security.summary} | Test coverage: {coverage.summary}",
+        security_findings=security.findings if security else None,
+        test_coverage_findings=coverage.findings if coverage else None,
+        style_findings=style.findings if style else None,
+        overall_summary=" | ".join(summary_parts) if summary_parts else "No specialists were run.",
     )
     return {"final_review": final}
 
 
 graph_builder = StateGraph(ReviewState)
+graph_builder.add_node("supervisor", supervisor_node)
 graph_builder.add_node("security_review", security_review_node)
 graph_builder.add_node("test_coverage_review", test_coverage_node)
+graph_builder.add_node("style_review", style_review_node)
 graph_builder.add_node("aggregate", aggregate_node)
 
-graph_builder.add_edge(START, "security_review")
-graph_builder.add_edge(START, "test_coverage_review")
+graph_builder.add_edge(START, "supervisor")
+graph_builder.add_conditional_edges("supervisor", route_to_specialists)
 graph_builder.add_edge("security_review", "aggregate")
 graph_builder.add_edge("test_coverage_review", "aggregate")
+graph_builder.add_edge("style_review", "aggregate")
 graph_builder.add_edge("aggregate", END)
 
 graph = graph_builder.compile()
@@ -133,8 +226,10 @@ graph = graph_builder.compile()
 def run_review(code: str) -> AggregatedReview:
     final_state = graph.invoke({
         "code": code,
+        "routing_decision": None,
         "security_result": None,
         "test_coverage_result": None,
+        "style_result": None,
         "final_review": None,
     })
     return final_state["final_review"]

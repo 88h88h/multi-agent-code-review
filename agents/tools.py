@@ -12,6 +12,7 @@ running it against untrusted/pasted code carries no code-execution risk.
 """
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -56,3 +57,58 @@ def format_bandit_findings(findings: list[dict]) -> str:
             f"({f['test_name']}): {f['issue_text']}"
         )
     return "\n".join(lines)
+
+
+# path:line:col: CODE message — flake8's plain-text output. There's no
+# built-in JSON formatter (verified empirically — `--format=json` just
+# echoes the literal word "json", it's not a real option), so this parses
+# the default text format directly. Windows paths contain a drive-letter
+# colon ("C:/..."), so a naive split(":") breaks — a regex anchored on the
+# LINE:COL: CODE pattern near the end of the line is more robust than
+# trying to split from the front.
+_FLAKE8_LINE_RE = re.compile(r":(\d+):(\d+): (\w\d+) (.+)$")
+
+
+def run_flake8_scan(code: str) -> list[dict]:
+    """
+    Write `code` to a temp .py file, run flake8 restricted to style checks
+    (E/W codes — pycodestyle) and return findings as a list of dicts.
+
+    Deliberately excludes flake8's F-codes (pyflakes: undefined names,
+    unused imports) — those fire constantly on isolated snippets that
+    reference names defined elsewhere in a real codebase (verified: a
+    perfectly normal snippet referencing an external `db` object triggered
+    F821 "undefined name" here). That's noise for a snippet-reviewing style
+    checker, not a real finding.
+    """
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False) as f:
+        f.write(code)
+        temp_path = f.name
+
+    try:
+        result = subprocess.run(
+            [sys.executable, "-m", "flake8", "--select=E,W", temp_path],
+            capture_output=True, text=True,
+        )
+        findings = []
+        for line in result.stdout.splitlines():
+            match = _FLAKE8_LINE_RE.search(line)
+            if match:
+                line_num, col, code_id, message = match.groups()
+                findings.append({
+                    "line_number": int(line_num),
+                    "code": code_id,
+                    "message": message,
+                })
+        return findings
+    finally:
+        Path(temp_path).unlink(missing_ok=True)
+
+
+def format_flake8_findings(findings: list[dict]) -> str:
+    if not findings:
+        return "(flake8 found no style issues)"
+    return "\n".join(
+        f"- line {f['line_number']} ({f['code']}): {f['message']}"
+        for f in findings
+    )
