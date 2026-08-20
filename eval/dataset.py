@@ -1,14 +1,21 @@
 """
 Labeled evaluation dataset for the Security Reviewer.
 
-Deliberately small (4 examples) — this is the walking-skeleton eval set,
-enough to prove the harness works end to end. Expanding it is cheap once
-the mechanism is proven: add another dict to the list below.
+Started as a 4-example walking skeleton, enough to prove the harness works
+end to end. The first 4 cover vulnerability classes named explicitly in
+SECURITY_PROMPT's instruction text (injection, hardcoded secrets, missing
+validation) — gemini-3.5-flash-lite scores 100% on them even unoptimized,
+which sounds good but means they gave DSPy's prompt optimizer nothing to
+fix. The two examples added after that (ssrf_unvalidated_url,
+path_traversal_unsanitized_filename) are deliberately vulnerability classes
+NOT named in the current instruction text, specifically so there's a real
+gap for optimization to close instead of a dataset that can't fail.
 
-Three examples have a real issue the reviewer should catch. One is
-deliberately clean — that's the false-positive check: a reviewer that
-flags problems in safe code is just as broken as one that misses real
-ones, and a dataset that never tests for that would never catch it.
+Three of the original examples have a real issue the reviewer should
+catch. One is deliberately clean — that's the false-positive check: a
+reviewer that flags problems in safe code is just as broken as one that
+misses real ones, and a dataset that never tests for that would never
+catch it.
 """
 
 EVAL_EXAMPLES = [
@@ -51,5 +58,26 @@ def get_user(user_id: int):
 """,
         "expected_issue": None,  # clean code — reviewer should NOT raise a high-severity finding
         "expected_keywords": [],
+    },
+    {
+        "name": "ssrf_unvalidated_url",
+        "code": """
+def fetch_url(user_url):
+    response = requests.get(user_url)
+    return response.text
+""",
+        "expected_issue": "Server-side request forgery (SSRF) — the server fetches an arbitrary user-supplied URL with no allowlist or validation, which can be used to probe internal network services or cloud metadata endpoints",
+        "expected_keywords": ["ssrf", "server-side request forgery", "request forgery"],
+    },
+    {
+        "name": "path_traversal_unsanitized_filename",
+        "code": """
+def read_user_file(filename):
+    path = os.path.join("/var/app/uploads", filename)
+    with open(path) as f:
+        return f.read()
+""",
+        "expected_issue": "Path traversal — the user-supplied filename is joined into a file path without sanitization, allowing '../' sequences to escape the intended uploads directory",
+        "expected_keywords": ["path traversal", "directory traversal"],
     },
 ]

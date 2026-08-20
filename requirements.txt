@@ -16,3 +16,7 @@ pgvector                    # adapter: lets psycopg send/receive Python lists as
 # Tool calling — real static analysis, not just LLM reasoning over text:
 bandit                      # standard Python security static analyzer; parses the AST, never executes the code
 flake8                      # standard Python style/convention linter; same static-analysis safety profile as bandit
+
+# Prompt optimization — see eval/dspy_optimize.py:
+dspy                        # Signature/Predict/optimizer framework for programmatic (not hand-tuned) prompting
+optuna                      # MIPROv2's optional trial-search dependency; not needed for BootstrapFewShot alone

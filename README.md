@@ -74,14 +74,33 @@ history reflects actual development, not a single dump.
   failure and confirming the other two specialists still completed
   normally.
 
+### Done, continued
+- ✅ **DSPy prompt optimization** — built a real optimization pipeline
+  (`eval/dspy_optimize.py`) against the Security Reviewer's instruction:
+  a DSPy `Signature`, a metric adapted from `eval/scorers.py`, a trainset
+  built from the labeled eval set, run through both `BootstrapFewShot` and
+  `MIPROv2`. The eval set was deliberately expanded with two vulnerability
+  classes (SSRF, path traversal) absent from the hand-written instruction
+  text, specifically to give the optimizer real room to find and fix a
+  gap. Honest result: it didn't find one. `gemini-3.5-flash-lite` scored
+  6/6 unoptimized, and `MIPROv2`'s own trial search — after proposing and
+  testing several more elaborate instruction rewrites — converged back on
+  the original hand-written instruction as the best-scoring candidate. No
+  change was made to `SECURITY_PROMPT`, because there was no winning
+  candidate to splice in. Kept and documented as a legitimate outcome
+  rather than forcing a change: the pipeline is real, working, and proven
+  end-to-end against the same deploy-gate discipline as everything else in
+  this project — this run validated the existing prompt instead of
+  replacing it. Also surfaced a real operational constraint along the way:
+  free-tier rate limits (15 req/min) corrupted several trials mid-search,
+  a genuine limitation of running search-based optimizers against a free
+  API tier, not a quality signal.
+
 ### Roadmap (in order)
-1. ⏳ **DSPy prompt optimization** — programmatically tune the specialist
-   prompts against the existing labeled eval set instead of hand-editing
-   them, with the optimized version tested through the same deploy gate.
-2. ⏳ **GitHub PR integration** — review a real PR's diff via the GitHub API
+1. ⏳ **GitHub PR integration** — review a real PR's diff via the GitHub API
    and post findings as an actual PR comment, behind a human-approval gate
    before anything gets posted.
-3. ⏳ **AWS Lambda deployment** — FastAPI + Mangum adapter + API Gateway +
+2. ⏳ **AWS Lambda deployment** — FastAPI + Mangum adapter + API Gateway +
    Lambda, deployed via AWS SAM (Infrastructure as Code, not console
    clicking). Postgres migrated to Neon (Lambda can't reach a locally-hosted
    database). Streamlit demo dashboard hosted separately on Render, calling
@@ -154,6 +173,9 @@ always being the full static set.
   pyflakes' undefined-name/unused-import checks fire constantly on
   isolated snippets that reference names defined elsewhere in a real
   codebase
+- **DSPy** — programmatic prompt optimization (`Signature` + `Predict` +
+  `BootstrapFewShot`/`MIPROv2`) against the eval harness's own scorers,
+  as an alternative to hand-editing prompt strings — see `eval/dspy_optimize.py`
 - **Planned:** FastAPI + Mangum (Lambda-compatible API layer), AWS Lambda +
   API Gateway + SAM (deployment, chosen for a genuinely free-forever tier
   vs. most AWS compute which is only free for a new account's first 12
