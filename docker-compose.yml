@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: review_password
       POSTGRES_DB: review_db
     ports:
-      - "5433:5432"   # 5433 on the host — 5432 is already taken by the Notes API's Postgres
+      - "5433:5432"   # 5433 on the host, 5432 is already taken by the Notes API's Postgres
     volumes:
       - review_pg_data:/var/lib/postgresql/data
 

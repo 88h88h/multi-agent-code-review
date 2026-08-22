@@ -3,7 +3,7 @@ The eval harness: runs the multi-agent system against the labeled dataset,
 scores each example with two independent methods, and escalates to a human
 when they disagree instead of silently trusting either one.
 
-Results are persisted to `eval_runs` in the same Postgres — that history is
+Results are persisted to `eval_runs` in the same Postgres: that history is
 what the eval-gated deploy mechanism (next up) will compare against.
 """
 
@@ -37,15 +37,15 @@ def resolve_verdict(example_name: str, keyword_verdict: bool, judge_verdict: boo
     print(f"\n[!] Scorers disagree on '{example_name}': keyword={keyword_verdict}, llm_judge={judge_verdict}")
     if sys.stdin.isatty():
         try:
-            answer = input("Human review needed — does this example pass? (y/n): ").strip().lower()
+            answer = input("Human review needed. Does this example pass? (y/n): ").strip().lower()
             return answer == "y"
         except EOFError:
             # isatty() can report True even when no line is actually
-            # readable — same conservative fallback as the non-interactive
+            # readable, same conservative fallback as the non-interactive
             # branch below, not a crash (hit for real in review_pr.py).
-            print("\nNo input available despite an apparent tty — defaulting to FAIL (conservative).")
+            print("\nNo input available despite an apparent tty: defaulting to FAIL (conservative).")
             return False
-    print("No interactive terminal available — defaulting to FAIL (conservative).")
+    print("No interactive terminal available: defaulting to FAIL (conservative).")
     return False
 
 
@@ -58,7 +58,7 @@ def run_eval(version_label: str = "dev") -> float:
         # `or []`: security_findings is None if the supervisor decided to
         # skip the Security Reviewer entirely. Treating that as "no
         # findings" rather than crashing is also the semantically correct
-        # outcome for scoring — if an eval example expects a security issue
+        # outcome for scoring: if an eval example expects a security issue
         # to be caught and the supervisor wrongly skipped Security, that
         # SHOULD score as a miss, which "no findings" naturally produces.
         security_findings = review.security_findings or []

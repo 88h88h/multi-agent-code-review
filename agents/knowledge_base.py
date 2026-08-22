@@ -1,8 +1,8 @@
 """
-pgvector-backed knowledge base of known vulnerability patterns — the
+pgvector-backed knowledge base of known vulnerability patterns: the
 retrieval half of RAG for the Security Reviewer.
 
-Sync Postgres access (psycopg), not async — same reasoning as the rest of
+Sync Postgres access (psycopg), not async, same reasoning as the rest of
 this project's DB code: nothing else is competing for a shared event loop
 here, this is a straight-line script, so async adds complexity with no
 benefit. Async earns its keep only when something ELSE needs the thread
@@ -39,7 +39,7 @@ def get_connection() -> psycopg.Connection:
 def init_schema() -> None:
     # Deliberately NOT using get_connection() here: register_vector() needs
     # the `vector` type to already exist in the database, but that type is
-    # exactly what CREATE EXTENSION below is about to create — a chicken-
+    # exactly what CREATE EXTENSION below is about to create: a chicken-
     # and-egg problem. Schema DDL doesn't touch vector data directly, so a
     # plain connection (no adapter registered) is fine for this part.
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
@@ -55,7 +55,7 @@ def init_schema() -> None:
 
 
 # A small, curated set of well-known vulnerability patterns. This is the
-# "knowledge" the Security Reviewer retrieves from — grounding its judgment
+# "knowledge" the Security Reviewer retrieves from: grounding its judgment
 # in reference examples instead of reasoning from the model's parametric
 # knowledge alone.
 KNOWN_PATTERNS = [
@@ -106,13 +106,13 @@ def retrieve_similar_patterns(code: str, top_k: int = 3) -> list[dict]:
     Embed the given code and return the top_k most similar known
     vulnerability patterns, ordered by similarity (most similar first).
 
-    `<=>` is pgvector's cosine-distance operator — smaller distance means
+    `<=>` is pgvector's cosine-distance operator: smaller distance means
     more similar, so ORDER BY it ascending gives nearest neighbors first.
 
     The explicit `%s::vector` cast matters: unlike the INSERT in
     seed_if_empty() (where the target column's type tells Postgres how to
     interpret the parameter), this parameter appears in a bare ORDER BY
-    with no column context — Postgres defaults to treating a Python list
+    with no column context: Postgres defaults to treating a Python list
     as a plain float array, which has no <=> operator defined against
     `vector`. The cast removes the ambiguity.
     """

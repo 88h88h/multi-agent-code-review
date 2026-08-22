@@ -1,5 +1,5 @@
 """
-The eval-gated deploy mechanism — the actual centerpiece of this project.
+The eval-gated deploy mechanism: the actual centerpiece of this project.
 
 Bring CI/CD regression discipline to agent behavior: a new version can't
 become the deployed baseline unless it scores at least as well as the
@@ -7,7 +7,7 @@ version it would replace. Same idea as a test suite blocking a bad PR
 merge, just with a score instead of a binary pass/fail, because LLM
 behavior is probabilistic rather than deterministic.
 
-Version = the current git commit hash, not a manually-typed label — ties
+Version = the current git commit hash, not a manually-typed label: ties
 every eval score to an exact, reproducible snapshot of the code rather
 than a name someone could forget to update.
 """

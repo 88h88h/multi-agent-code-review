@@ -4,7 +4,7 @@ Entry point for debugging the multi-agent review graph.
 Set a breakpoint inside supervisor_node() (agents/graph.py) to see the
 routing decision get made first, then inside the generic node() function
 in make_specialist_node() (agents/specialists.py) to watch only the
-SCHEDULED specialists actually execute — whichever the supervisor didn't
+SCHEDULED specialists actually execute: whichever the supervisor didn't
 select for this code never runs at all. Then step through aggregate_node()
 and watch it handle a None result for any specialist that got skipped.
 """

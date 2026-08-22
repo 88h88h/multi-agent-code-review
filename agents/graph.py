@@ -21,6 +21,7 @@ from typing import Optional, TypedDict
 from dotenv import load_dotenv
 from langgraph.graph import END, START, StateGraph
 
+from agents.langfuse_tracing import langfuse_handler
 from agents.llm import llm
 from agents.prompts import SUPERVISOR_PROMPT_TEMPLATE
 from agents.resilience import invoke_structured
@@ -109,5 +110,5 @@ def run_review(code: str) -> AggregatedReview:
     for _specialist in SPECIALISTS:
         initial_state[f"{_specialist.name}_result"] = None
 
-    final_state = graph.invoke(initial_state)
+    final_state = graph.invoke(initial_state, config={"callbacks": [langfuse_handler]})
     return final_state["final_review"]

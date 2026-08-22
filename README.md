@@ -171,6 +171,17 @@ history reflects actual development, not a single dump.
   persisted, so a pricing correction later doesn't require touching
   historical data.
 
+- ✅ **Langfuse instrumentation, layered on top of the hand-built Postgres
+  tracing**: `agents/langfuse_tracing.py`'s `CallbackHandler` is passed
+  into `run_review()`'s `graph.invoke()` call as the only integration
+  point; nothing else in the graph/specialists/tracing code needs to know
+  Langfuse exists. Purely additive, not a replacement: `@traced`'s
+  Postgres rows are untouched. Verified for real, not just "no errors
+  thrown": `client.auth_check()` returned `True` against the live Langfuse
+  Cloud project, and a real trace was queried back via Langfuse's own API
+  immediately after a review ran, confirming the data genuinely landed
+  server-side.
+
 ### Core build complete: remaining items below are deliberate extensions, not blockers
 
 ### Deferred, not dropped
@@ -178,8 +189,7 @@ history reflects actual development, not a single dump.
   see the cheatsheet for why)
 - Prompt-injection guardrail + PII detection on the Security Reviewer
   (hand-built first, NeMo Guardrails layered on top later, same pattern
-  as Langfuse over hand-built tracing)
-- Langfuse instrumentation on top of the hand-built tracing
+  Langfuse itself just followed over hand-built tracing)
 
 ## Architecture
 
@@ -256,9 +266,10 @@ always being the full static set.
 - **Neon**: serverless Postgres for the deployed environment (pooled
   connection), migrated from local Docker Postgres for local dev only
 - **Streamlit**: `dashboard/app.py`, a thin client for `api.py`'s
-  `/review` endpoint
-- **Planned:** deploying the Streamlit dashboard to Render, Langfuse
-  instrumentation over the hand-built tracing
+  `/review` endpoint, deployed to Render via a Blueprint (`render.yaml`)
+- **Langfuse**: `agents/langfuse_tracing.py`, layered on top of the
+  hand-built Postgres tracing via a single `CallbackHandler` passed into
+  `graph.invoke()`
 
 ## Running it locally
 
@@ -272,7 +283,9 @@ cp .env.example .env
 # plus a DATABASE_URL if running the knowledge base: see docker-compose.yml.
 # For review_pr.py, also add GITHUB_TOKEN: a fine-grained personal access
 # token scoped to just this repo, with Pull requests (read/write) and
-# Contents (read/write) permissions.
+# Contents (read/write) permissions. For Langfuse tracing, add
+# LANGFUSE_PUBLIC_KEY/LANGFUSE_SECRET_KEY/LANGFUSE_HOST from a free
+# project at cloud.langfuse.com.
 
 docker compose up -d              # starts pgvector-enabled Postgres
 python agents/knowledge_base.py   # creates the knowledge-base schema and seeds it once

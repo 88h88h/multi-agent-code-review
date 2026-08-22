@@ -1,13 +1,13 @@
 """
-Real tools the agents can call — genuine agentic behavior, not just LLM
+Real tools the agents can call: genuine agentic behavior, not just LLM
 reasoning over pasted text.
 
 bandit exits with a non-zero status whenever it finds issues (verified
-empirically before writing this — that's normal bandit behavior, not an
+empirically before writing this; that's normal bandit behavior, not an
 error). It also logs INFO lines to stderr alongside the JSON on stdout, so
 only stdout gets parsed.
 
-bandit only parses the AST — it never executes the code being scanned, so
+bandit only parses the AST: it never executes the code being scanned, so
 running it against untrusted/pasted code carries no code-execution risk.
 """
 
@@ -29,7 +29,7 @@ def run_bandit_scan(code: str) -> list[dict]:
         temp_path = f.name
 
     try:
-        # sys.executable, not a bare "bandit" — the venv's Scripts folder
+        # sys.executable, not a bare "bandit": the venv's Scripts folder
         # isn't necessarily on PATH for a subprocess spawned this way, but
         # invoking bandit as a module through the current interpreter always
         # resolves to the right one, venv or not.
@@ -37,7 +37,7 @@ def run_bandit_scan(code: str) -> list[dict]:
             [sys.executable, "-m", "bandit", "-f", "json", temp_path],
             capture_output=True, text=True,
         )
-        # bandit exits 1 when it finds issues — that's not a real failure,
+        # bandit exits 1 when it finds issues: that's not a real failure,
         # only treat a genuinely empty/unparseable stdout as an error.
         if not result.stdout.strip():
             return []
@@ -59,11 +59,11 @@ def format_bandit_findings(findings: list[dict]) -> str:
     return "\n".join(lines)
 
 
-# path:line:col: CODE message — flake8's plain-text output. There's no
-# built-in JSON formatter (verified empirically — `--format=json` just
+# path:line:col: CODE message (flake8's plain-text output). There's no
+# built-in JSON formatter (verified empirically; `--format=json` just
 # echoes the literal word "json", it's not a real option), so this parses
 # the default text format directly. Windows paths contain a drive-letter
-# colon ("C:/..."), so a naive split(":") breaks — a regex anchored on the
+# colon ("C:/..."), so a naive split(":") breaks: a regex anchored on the
 # LINE:COL: CODE pattern near the end of the line is more robust than
 # trying to split from the front.
 _FLAKE8_LINE_RE = re.compile(r":(\d+):(\d+): (\w\d+) (.+)$")
@@ -72,10 +72,10 @@ _FLAKE8_LINE_RE = re.compile(r":(\d+):(\d+): (\w\d+) (.+)$")
 def run_flake8_scan(code: str) -> list[dict]:
     """
     Write `code` to a temp .py file, run flake8 restricted to style checks
-    (E/W codes — pycodestyle) and return findings as a list of dicts.
+    (E/W codes: pycodestyle) and return findings as a list of dicts.
 
     Deliberately excludes flake8's F-codes (pyflakes: undefined names,
-    unused imports) — those fire constantly on isolated snippets that
+    unused imports): those fire constantly on isolated snippets that
     reference names defined elsewhere in a real codebase (verified: a
     perfectly normal snippet referencing an external `db` object triggered
     F821 "undefined name" here). That's noise for a snippet-reviewing style

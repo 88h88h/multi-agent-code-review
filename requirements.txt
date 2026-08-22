@@ -1,4 +1,4 @@
-# Self-contained dependency list for this project specifically — anyone
+# Self-contained dependency list for this project specifically: anyone
 # cloning just this repo (a recruiter, a Docker build, a future you on a
 # different machine) can `pip install -r requirements.txt` and have
 # everything needed, without the rest of the parent learning folder.
@@ -10,27 +10,31 @@ pydantic
 python-dotenv              # loads GOOGLE_API_KEY from .env instead of hardcoding secrets
 
 # RAG knowledge base (pgvector-backed):
-psycopg[binary]             # sync Postgres driver — no event loop to protect here, see agents/graph.py
+psycopg[binary]             # sync Postgres driver, no event loop to protect here, see agents/graph.py
 pgvector                    # adapter: lets psycopg send/receive Python lists as Postgres `vector` columns
 
-# Tool calling — real static analysis, not just LLM reasoning over text:
+# Tool calling (real static analysis, not just LLM reasoning over text):
 bandit                      # standard Python security static analyzer; parses the AST, never executes the code
 flake8                      # standard Python style/convention linter; same static-analysis safety profile as bandit
 
-# Prompt optimization — see eval/dspy_optimize.py:
+# Prompt optimization (see eval/dspy_optimize.py):
 dspy                        # Signature/Predict/optimizer framework for programmatic (not hand-tuned) prompting
 optuna                      # MIPROv2's optional trial-search dependency; not needed for BootstrapFewShot alone
 
-# GitHub PR integration — see review_pr.py + agents/github_tools.py:
+# GitHub PR integration (see review_pr.py + agents/github_tools.py):
 requests                    # direct GitHub REST API calls, no wrapper SDK (same reasoning as google-genai)
 pytest                      # runs the demo/ test fixture for real coverage data
-pytest-cov                  # agents/tools.py's run_pytest_coverage — genuine tool calling, not simulated
+pytest-cov                  # agents/tools.py's run_pytest_coverage: genuine tool calling, not simulated
 
-# AWS Lambda deployment — see api.py + lambda_handler.py:
+# AWS Lambda deployment (see api.py + lambda_handler.py):
 fastapi                     # HTTP wrapper around run_review(), unchanged underneath
 uvicorn                     # local dev server for api.py
 mangum                      # translates API Gateway's event/context shape to/from ASGI for Lambda
 
-# Dashboard — see dashboard/app.py (dashboard/requirements.txt is the
+# Dashboard, see dashboard/app.py (dashboard/requirements.txt is the
 # actual minimal set Render deploys; streamlit here is just for local dev):
 streamlit
+
+# Langfuse instrumentation, see agents/langfuse_tracing.py:
+langfuse                    # observability platform, layered on top of the hand-built Postgres tracing
+langchain                   # langfuse.langchain's CallbackHandler requires the base package, not just langchain-core
