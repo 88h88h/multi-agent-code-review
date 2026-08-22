@@ -1,11 +1,11 @@
 """
-The specialist registry — the Open/Closed fix.
+The specialist registry: the Open/Closed fix.
 
 Before this, adding a specialist meant editing three existing places:
 RoutingDecision (new bool field), route_to_specialists (new conditional),
 aggregate_node (new field access). Now it means adding ONE entry to
 SPECIALISTS below, plus one field on AggregatedReview (schemas.py) since
-Pydantic needs explicit fields for type safety — that second edit is a
+Pydantic needs explicit fields for type safety: that second edit is a
 deliberate, honest boundary, not something this refactor tries to erase.
 Everything else (the supervisor's prompt, the router, the generic node
 builder) picks up a new specialist automatically.
@@ -13,12 +13,12 @@ builder) picks up a new specialist automatically.
 Graceful degradation lives here too, not as a separate mechanism: each
 specialist's execution is wrapped in try/except inside the generic node
 builder, so one specialist's LLM call failing doesn't crash the whole
-review — it returns None for that specialist instead, and whatever
+review: it returns None for that specialist instead, and whatever
 specialists DID succeed still make it to the aggregator.
 
 Known, accepted tradeoff: catching the exception INSIDE the node body
 means @traced (which wraps the node from outside) sees a normal return,
-not a failure — so a gracefully-degraded specialist currently logs as
+not a failure, so a gracefully-degraded specialist currently logs as
 success=True with a None result, not success=False. The failure is still
 visible (printed, and the None result itself is a signal), just not
 reflected in the trace's success flag. Noted as a known simplification,
@@ -41,7 +41,7 @@ from agents.tools import (
 )
 from agents.tracing import traced
 
-structured_llm = llm.with_structured_output(ReviewResult)
+structured_llm = llm.with_structured_output(ReviewResult, include_raw=True)  # include_raw: exposes real token usage for tracing, see agents/resilience.py
 
 
 def rag_context_provider(code: str) -> tuple[str, str]:
@@ -60,8 +60,8 @@ def flake8_context_provider(code: str) -> tuple[str, str]:
 
 @dataclass
 class Specialist:
-    name: str                              # "security" — used for state/schema field names
-    node_name: str                         # "security_review" — the graph node's registered name
+    name: str                              # "security", used for state/schema field names
+    node_name: str                         # "security_review", the graph node's registered name
     prompt_template: str
     routing_guidance: str                  # injected into the supervisor's prompt
     context_providers: list[Callable[[str], tuple[str, str]]] = field(default_factory=list)
@@ -86,7 +86,7 @@ SPECIALISTS = [
         name="style",
         node_name="style_review",
         prompt_template=STYLE_PROMPT,
-        routing_guidance="Applies to virtually all code — skip only if there is no code at all to review.",
+        routing_guidance="Applies to virtually all code; skip only if there is no code at all to review.",
         context_providers=[flake8_context_provider],
     ),
 ]
@@ -96,7 +96,7 @@ def make_specialist_node(specialist: Specialist) -> Callable[[dict], dict]:
     """
     Builds a node function for one specialist. Every specialist's node does
     the same shape of work (gather context, format a prompt, invoke the
-    LLM, return a partial state update) — this is what makes a single
+    LLM, return a partial state update): this is what makes a single
     generic builder possible instead of three near-identical functions.
     """
     result_key = f"{specialist.name}_result"

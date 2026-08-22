@@ -2,13 +2,13 @@
 The graph itself: state shape, supervisor, router, aggregator, wiring.
 
 Split out of the old reviewer.py, alongside agents/prompts.py and
-agents/specialists.py — this file owns exactly one thing now: how the
+agents/specialists.py, this file owns exactly one thing now: how the
 pieces connect, not what any individual piece does internally.
 
 One honest remaining coupling, worth stating directly rather than
 pretending the registry erased it: ReviewState (below) and
 AggregatedReview (schemas.py) still need an explicit field added when a
-new specialist is added — Pydantic and TypedDict both need named fields
+new specialist is added: Pydantic and TypedDict both need named fields
 for type safety, and making THOSE fully dynamic would trade away real
 type-checking value for a small amount of registry purity. The part that
 genuinely got fixed is the LOGIC: the supervisor's prompt, the router, and
@@ -30,7 +30,7 @@ from agents.tracing import traced
 
 load_dotenv()
 
-structured_router = llm.with_structured_output(RoutingDecision)
+structured_router = llm.with_structured_output(RoutingDecision, include_raw=True)  # include_raw: exposes real token usage for tracing, see agents/resilience.py
 
 
 class ReviewState(TypedDict):
@@ -60,7 +60,7 @@ def route_to_specialists(state: ReviewState) -> list[str]:
     Reads the supervisor's decision and returns the list of graph node
     names to run next. Filters against the registry's actual node names
     (`if name in valid_names`) rather than trusting the LLM's output
-    blindly — if it ever hallucinates a specialist name that isn't real,
+    blindly: if it ever hallucinates a specialist name that isn't real,
     this drops it instead of crashing the graph.
     """
     decision = state["routing_decision"]
@@ -70,7 +70,7 @@ def route_to_specialists(state: ReviewState) -> list[str]:
 
 @traced("aggregate")
 def aggregate_node(state: ReviewState) -> dict:
-    # Loops over SPECIALISTS instead of naming each one — adding a 4th
+    # Loops over SPECIALISTS instead of naming each one: adding a 4th
     # specialist means this function needs zero changes, as long as its
     # field exists on AggregatedReview (schemas.py).
     summary_parts = []
