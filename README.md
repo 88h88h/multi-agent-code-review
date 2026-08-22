@@ -12,7 +12,13 @@ enforces on a normal codebase, applied to agent behavior instead.
 
 ## See it in action
 
-No setup required — this is a real review the system posted on a real PR:
+**[Try the live dashboard](https://multi-agent-code-review-dashboard.onrender.com)**
+— paste any Python code and get a real multi-agent review back, no setup
+required. This calls a real AWS Lambda deployment (Terraform-provisioned,
+`ap-south-1`) backed by real Gemini calls and a real Neon Postgres, not a
+mock.
+
+Prefer static proof? Here's a real review the system posted on a real PR:
 **[PR #1: the actual multi-agent review comment](https://github.com/88h88h/multi-agent-code-review/pull/1#issuecomment-5359526439)**.
 It correctly found zero security issues, flagged a genuinely untested error
 branch using real `pytest --cov` data (not a guess), and caught a real
@@ -143,12 +149,15 @@ history reflects actual development, not a single dump.
   Linux runtime couldn't load (`No module named 'pydantic_core._pydantic_core'`
   in the real CloudWatch logs); fixed by forcing `pip install --platform
   manylinux2014_x86_64 --only-binary=:all:` regardless of host OS.
+- ✅ **Streamlit dashboard, deployed to Render** — `dashboard/app.py`
+  deployed via a Render Blueprint (`render.yaml`), pointed at the live
+  Lambda endpoint. Verified with a real end-to-end test in the browser,
+  not just a health check: pasted real code, got back correct findings
+  (SQL injection, missing test coverage, a real style issue) from the
+  live production pipeline. This is the project's actual public,
+  zero-setup demo surface — see "See it in action" above.
 
-### Roadmap (in order)
-1. ⏳ **Deploy the Streamlit dashboard to Render**, pointed at the live
-   Lambda endpoint (a one-line `REVIEW_API_URL` env var swap from the local
-   dev URL it already works against) — the actual public, zero-setup demo
-   surface for recruiters.
+### Core build complete — remaining items below are deliberate extensions, not blockers
 
 ### Deferred, not dropped
 - Chain-of-thought prompting for the specialists
