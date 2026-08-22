@@ -1,7 +1,7 @@
 variable "aws_region" {
   description = "AWS region to deploy into"
   type        = string
-  default     = "us-east-1"
+  default     = "ap-south-1" # Mumbai -- matches the account's console region
 }
 
 variable "google_api_key" {
