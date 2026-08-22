@@ -1,0 +1,5 @@
+# Minimal set for Render -- this dashboard is a thin HTTP client for
+# api.py's /review endpoint, it never imports the multi-agent backend
+# directly, so it doesn't need langgraph/psycopg/etc.
+streamlit
+requests

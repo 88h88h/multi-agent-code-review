@@ -30,3 +30,7 @@ pytest-cov                  # agents/tools.py's run_pytest_coverage — genuine 
 fastapi                     # HTTP wrapper around run_review(), unchanged underneath
 uvicorn                     # local dev server for api.py
 mangum                      # translates API Gateway's event/context shape to/from ASGI for Lambda
+
+# Dashboard — see dashboard/app.py (dashboard/requirements.txt is the
+# actual minimal set Render deploys; streamlit here is just for local dev):
+streamlit

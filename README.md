@@ -128,11 +128,16 @@ history reflects actual development, not a single dump.
   finding using the real coverage data, not a guess.
 
 ### Roadmap (in order)
-1. ⏳ **AWS Lambda deployment** — FastAPI + Mangum adapter + API Gateway +
-   Lambda, deployed via AWS SAM (Infrastructure as Code, not console
-   clicking). Postgres migrated to Neon (Lambda can't reach a locally-hosted
-   database). Streamlit demo dashboard hosted separately on Render, calling
-   out to the Lambda-hosted API.
+1. ⏳ **AWS Lambda deployment — in progress.** `api.py` (FastAPI wrapper
+   around `run_review()`) and `dashboard/app.py` (a thin Streamlit client)
+   are both built and verified working end-to-end against a local server —
+   real HTTP calls, real multi-agent findings rendered correctly. Terraform
+   (`terraform/`, chosen over AWS SAM for being the cloud-agnostic,
+   industry-standard IaC tool rather than an AWS-specific one) provisions
+   Lambda + an HTTP API Gateway + IAM role, but is not yet validated or
+   deployed — pending AWS account/credential setup. Still to do: migrate
+   Postgres to Neon (Lambda can't reach a locally-hosted database), deploy
+   the Streamlit dashboard to Render pointed at the live API.
 
 ### Deferred, not dropped
 - Chain-of-thought prompting for the specialists
