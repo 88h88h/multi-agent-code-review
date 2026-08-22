@@ -16,17 +16,31 @@ import streamlit as st
 API_URL = os.environ.get("REVIEW_API_URL", "http://127.0.0.1:8000")
 API_KEY = os.environ.get("REVIEW_API_KEY", "")
 
-st.set_page_config(page_title="Multi-Agent Code Review", page_icon=":mag:")
+SEVERITY_COLOR = {"high": "red", "medium": "orange", "low": "gray"}
+SPECIALIST_SECTIONS = [
+    ("Security", "security_findings", "blue"),
+    ("Test Coverage", "test_coverage_findings", "violet"),
+    ("Style", "style_findings", "green"),
+]
+
+st.set_page_config(page_title="Multi-Agent Code Review", page_icon=":mag:", layout="centered")
+
 st.title("Self-Guarding Multi-Agent Code Review")
 st.caption(
     "Paste Python code below. A supervisor decides which specialists "
-    "(Security / Test Coverage / Style) actually review it, then their "
-    "findings are combined below."
+    "actually review it, then their findings are combined below."
 )
+
+badge_cols = st.columns(3)
+for col, (label, _, color) in zip(badge_cols, SPECIALIST_SECTIONS):
+    with col:
+        st.badge(label, color=color, width="stretch")
+
+st.divider()
 
 code = st.text_area("Code to review", height=250, placeholder="def get_user(user_id):\n    ...")
 
-if st.button("Review", type="primary", disabled=not code.strip()):
+if st.button("Review", type="primary", width="stretch", disabled=not code.strip()):
     headers = {"X-API-Key": API_KEY} if API_KEY else {}
     with st.spinner("Running the multi-agent review..."):
         try:
@@ -38,21 +52,25 @@ if st.button("Review", type="primary", disabled=not code.strip()):
             review = None
 
     if review:
-        st.subheader("Overall summary")
-        st.write(review["overall_summary"])
+        st.divider()
+        with st.container(border=True):
+            st.subheader("Overall summary")
+            st.write(review["overall_summary"])
 
-        sections = [
-            ("Security", "security_findings"),
-            ("Test Coverage", "test_coverage_findings"),
-            ("Style", "style_findings"),
-        ]
-        for label, key in sections:
+        for label, key, accent in SPECIALIST_SECTIONS:
             findings = review.get(key)
-            st.subheader(label)
-            if findings is None:
-                st.info("Supervisor decided this specialist wasn't relevant for this code.")
-            elif not findings:
-                st.success("No issues found.")
-            else:
-                for f in findings:
-                    st.markdown(f"**[{f['severity']}]** {f['line_hint']}: {f['description']}")
+            with st.container(border=True):
+                st.subheader(label)
+                if findings is None:
+                    st.badge("Skipped by supervisor", color="gray")
+                elif not findings:
+                    st.badge("No issues found", color="green")
+                else:
+                    for f in findings:
+                        badge_color = SEVERITY_COLOR.get(f["severity"], "gray")
+                        cols = st.columns([1, 5])
+                        with cols[0]:
+                            st.badge(f["severity"].upper(), color=badge_color)
+                        with cols[1]:
+                            st.markdown(f"**{f['line_hint']}**")
+                            st.caption(f["description"])
