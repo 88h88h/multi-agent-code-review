@@ -127,17 +127,28 @@ history reflects actual development, not a single dump.
   `ValueError` branch): the specialist correctly flagged it as a HIGH
   finding using the real coverage data, not a guess.
 
+- ✅ **AWS Lambda deployment** — `api.py` (FastAPI) deployed for real via
+  Terraform (`terraform/`, chosen over AWS SAM for being the cloud-agnostic,
+  industry-standard IaC tool rather than an AWS-specific one): a real
+  `terraform apply` provisioned Lambda + an HTTP API Gateway + IAM role (8
+  resources), and Postgres migrated to a real Neon project (pooled
+  connection, since Lambda can't reach a locally-hosted database — same
+  schema as local: traces, eval runs, deployments, the pgvector knowledge
+  base). Verified against the live endpoint, not just locally: real Gemini
+  calls from inside Lambda, real findings returned (SQL injection, missing
+  tests, style issues, all correctly caught), auth enforced via the
+  `X-API-Key` header. Hit and fixed a real cross-platform bug along the
+  way — building the deployment package on Windows installed Windows
+  binary wheels for compiled dependencies (`pydantic_core`), which Lambda's
+  Linux runtime couldn't load (`No module named 'pydantic_core._pydantic_core'`
+  in the real CloudWatch logs); fixed by forcing `pip install --platform
+  manylinux2014_x86_64 --only-binary=:all:` regardless of host OS.
+
 ### Roadmap (in order)
-1. ⏳ **AWS Lambda deployment — in progress.** `api.py` (FastAPI wrapper
-   around `run_review()`) and `dashboard/app.py` (a thin Streamlit client)
-   are both built and verified working end-to-end against a local server —
-   real HTTP calls, real multi-agent findings rendered correctly. Terraform
-   (`terraform/`, chosen over AWS SAM for being the cloud-agnostic,
-   industry-standard IaC tool rather than an AWS-specific one) provisions
-   Lambda + an HTTP API Gateway + IAM role, but is not yet validated or
-   deployed — pending AWS account/credential setup. Still to do: migrate
-   Postgres to Neon (Lambda can't reach a locally-hosted database), deploy
-   the Streamlit dashboard to Render pointed at the live API.
+1. ⏳ **Deploy the Streamlit dashboard to Render**, pointed at the live
+   Lambda endpoint (a one-line `REVIEW_API_URL` env var swap from the local
+   dev URL it already works against) — the actual public, zero-setup demo
+   surface for recruiters.
 
 ### Deferred, not dropped
 - Chain-of-thought prompting for the specialists
@@ -214,11 +225,17 @@ always being the full static set.
   behind human approval — see `review_pr.py` + `agents/github_tools.py`
 - **pytest-cov** — real coverage tool calling for the Test Coverage
   specialist once a PR provides real tests to run, not simulated data
-- **Planned:** FastAPI + Mangum (Lambda-compatible API layer), AWS Lambda +
-  API Gateway + SAM (deployment, chosen for a genuinely free-forever tier
-  vs. most AWS compute which is only free for a new account's first 12
-  months), Neon (serverless Postgres for the deployed environment), Langfuse,
-  Streamlit
+- **FastAPI + Mangum + AWS Lambda + API Gateway** — `api.py` deployed for
+  real via Terraform; Mangum adapts API Gateway's event/context shape to
+  the same ASGI app used for local dev, no code fork between the two
+- **Terraform** — cloud-agnostic, industry-standard IaC over the
+  AWS-specific SAM; provisions Lambda + HTTP API Gateway + IAM role
+- **Neon** — serverless Postgres for the deployed environment (pooled
+  connection), migrated from local Docker Postgres for local dev only
+- **Streamlit** — `dashboard/app.py`, a thin client for `api.py`'s
+  `/review` endpoint
+- **Planned:** deploying the Streamlit dashboard to Render, Langfuse
+  instrumentation over the hand-built tracing
 
 ## Running it locally
 
