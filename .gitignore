@@ -7,3 +7,13 @@ __pycache__/
 *.egg-info/
 .DS_Store
 Thumbs.db
+
+# Lambda packaging
+build/
+
+# Terraform (.terraform.lock.hcl IS committed -- pins provider versions,
+# same reason a lockfile is committed anywhere else)
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/terraform.tfvars

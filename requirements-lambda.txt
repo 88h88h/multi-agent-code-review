@@ -1,0 +1,24 @@
+# Trimmed dependency set for the DEPLOYED Lambda package only -- api.py +
+# lambda_handler.py serve just /review and /health, so this deliberately
+# excludes DSPy/Optuna (offline prompt optimization, never called by the
+# live API), requests/GitHub tooling (review_pr.py is a separate local
+# script, never deployed), and pytest/pytest-cov (demo/dev-only). Keeping
+# the deployed package to only what it actually calls at request time
+# matters for real reasons here, not just tidiness: Lambda has a 250MB
+# unzipped package size limit, and a smaller package means faster cold
+# starts. See requirements.txt for the full local-dev dependency set.
+
+langgraph
+langchain-google-genai
+google-genai
+pydantic
+python-dotenv
+
+psycopg[binary]
+pgvector
+
+bandit
+flake8
+
+fastapi
+mangum

@@ -25,3 +25,8 @@ optuna                      # MIPROv2's optional trial-search dependency; not ne
 requests                    # direct GitHub REST API calls, no wrapper SDK (same reasoning as google-genai)
 pytest                      # runs the demo/ test fixture for real coverage data
 pytest-cov                  # agents/tools.py's run_pytest_coverage — genuine tool calling, not simulated
+
+# AWS Lambda deployment — see api.py + lambda_handler.py:
+fastapi                     # HTTP wrapper around run_review(), unchanged underneath
+uvicorn                     # local dev server for api.py
+mangum                      # translates API Gateway's event/context shape to/from ASGI for Lambda
