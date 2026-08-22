@@ -1,0 +1,21 @@
+# Render Blueprint for dashboard/app.py -- a thin Streamlit client for the
+# already-deployed Lambda API, nothing else in this repo gets built here
+# (rootDir scopes the build to dashboard/, which has its own minimal
+# requirements.txt). REVIEW_API_URL/REVIEW_API_KEY use sync: false, so
+# Render prompts for them during deploy rather than storing them in this
+# committed file -- same "you provide it, never committed" pattern as
+# every other secret in this project.
+
+services:
+  - type: web
+    name: multi-agent-code-review-dashboard
+    runtime: python
+    rootDir: dashboard
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: streamlit run app.py --server.port $PORT --server.address 0.0.0.0
+    envVars:
+      - key: REVIEW_API_URL
+        sync: false
+      - key: REVIEW_API_KEY
+        sync: false
