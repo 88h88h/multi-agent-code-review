@@ -182,19 +182,37 @@ history reflects actual development, not a single dump.
   immediately after a review ran, confirming the data genuinely landed
   server-side.
 
+- ✅ **Prompt-injection guardrail + PII detection**: a new `guardrail_node`
+  (`agents/guardrails.py`) runs first in the graph, before the supervisor
+  even sees the code. Injection detection is a real control: a match
+  blocks the whole review (`blocked: true`, no specialists run at all,
+  verified: `security_findings` came back `None`, not just empty) instead
+  of continuing anyway. PII detection is informational and never blocks,
+  but deliberately never carries the actual matched value into a
+  `Finding` either, only its type and line number, since echoing the real
+  value would mean it gets written into `agent_traces` and sent to
+  Langfuse, defeating the point of catching it. Hand-built first,
+  deliberately: NeMo Guardrails is the planned vendor layer on top later,
+  same pattern Langfuse itself just followed over hand-built tracing.
+  Approved through the real deploy gate at 100%, unchanged score.
+
 ### Core build complete: remaining items below are deliberate extensions, not blockers
 
 ### Deferred, not dropped
 - Chain-of-thought prompting for the specialists (tried once, reverted:
   see the cheatsheet for why)
-- Prompt-injection guardrail + PII detection on the Security Reviewer
-  (hand-built first, NeMo Guardrails layered on top later, same pattern
-  Langfuse itself just followed over hand-built tracing)
+- NeMo Guardrails layered on top of the hand-built prompt-injection/PII
+  checks above
 
 ## Architecture
 
 ```text
                     Code submitted
+                           ↓
+              Guardrail (hand-built, no LLM)
+              injection match → BLOCK, stop here
+              PII match → informational finding,
+                    continue either way
                            ↓
                     Supervisor (LLM)
               decides which specialists

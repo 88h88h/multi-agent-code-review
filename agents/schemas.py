@@ -47,6 +47,9 @@ class AggregatedReview(BaseModel):
     security_findings: Optional[list[Finding]] = None
     test_coverage_findings: Optional[list[Finding]] = None
     style_findings: Optional[list[Finding]] = None
+    pii_findings: Optional[list[Finding]] = None
+    blocked: bool = False
+    block_reason: Optional[str] = None
     overall_summary: str
 
 

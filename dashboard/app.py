@@ -53,24 +53,40 @@ if st.button("Review", type="primary", width="stretch", disabled=not code.strip(
 
     if review:
         st.divider()
-        with st.container(border=True):
-            st.subheader("Overall summary")
-            st.write(review["overall_summary"])
 
-        for label, key, accent in SPECIALIST_SECTIONS:
-            findings = review.get(key)
+        if review.get("blocked"):
+            st.error(f"Review blocked by guardrail: {review.get('block_reason')}")
+        else:
             with st.container(border=True):
-                st.subheader(label)
-                if findings is None:
-                    st.badge("Skipped by supervisor", color="gray")
-                elif not findings:
-                    st.badge("No issues found", color="green")
-                else:
-                    for f in findings:
-                        badge_color = SEVERITY_COLOR.get(f["severity"], "gray")
+                st.subheader("Overall summary")
+                st.write(review["overall_summary"])
+
+            for label, key, accent in SPECIALIST_SECTIONS:
+                findings = review.get(key)
+                with st.container(border=True):
+                    st.subheader(label)
+                    if findings is None:
+                        st.badge("Skipped by supervisor", color="gray")
+                    elif not findings:
+                        st.badge("No issues found", color="green")
+                    else:
+                        for f in findings:
+                            badge_color = SEVERITY_COLOR.get(f["severity"], "gray")
+                            cols = st.columns([1, 5])
+                            with cols[0]:
+                                st.badge(f["severity"].upper(), color=badge_color)
+                            with cols[1]:
+                                st.markdown(f"**{f['line_hint']}**")
+                                st.caption(f["description"])
+
+            pii_findings = review.get("pii_findings")
+            if pii_findings:
+                with st.container(border=True):
+                    st.subheader("Possible PII")
+                    for f in pii_findings:
                         cols = st.columns([1, 5])
                         with cols[0]:
-                            st.badge(f["severity"].upper(), color=badge_color)
+                            st.badge(f["severity"].upper(), color=SEVERITY_COLOR.get(f["severity"], "gray"))
                         with cols[1]:
                             st.markdown(f"**{f['line_hint']}**")
                             st.caption(f["description"])

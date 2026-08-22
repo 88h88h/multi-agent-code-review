@@ -21,11 +21,12 @@ from typing import Optional, TypedDict
 from dotenv import load_dotenv
 from langgraph.graph import END, START, StateGraph
 
+from agents.guardrails import detect_injection, detect_pii
 from agents.langfuse_tracing import langfuse_handler
 from agents.llm import llm
 from agents.prompts import SUPERVISOR_PROMPT_TEMPLATE
 from agents.resilience import invoke_structured
-from agents.schemas import AggregatedReview, ReviewResult, RoutingDecision
+from agents.schemas import AggregatedReview, Finding, ReviewResult, RoutingDecision, Severity
 from agents.specialists import SPECIALISTS, make_specialist_node
 from agents.tracing import traced
 
@@ -36,11 +37,49 @@ structured_router = llm.with_structured_output(RoutingDecision, include_raw=True
 
 class ReviewState(TypedDict):
     code: str
+    blocked: Optional[bool]
+    block_reason: Optional[str]
+    pii_findings: Optional[list[Finding]]
     routing_decision: Optional[RoutingDecision]
     security_result: Optional[ReviewResult]
     test_coverage_result: Optional[ReviewResult]
     style_result: Optional[ReviewResult]
     final_review: Optional[AggregatedReview]
+
+
+@traced("guardrail")
+def guardrail_node(state: ReviewState) -> dict:
+    """
+    Runs first, before the supervisor even sees the code. Injection
+    detection is a real control -- a match blocks the whole review, since
+    letting a detected manipulation attempt reach the LLM anyway defeats
+    the point. PII detection is informational and never blocks; see
+    agents/guardrails.py for why it also never carries the actual matched
+    value into the finding.
+    """
+    code = state["code"]
+
+    injection_matches = detect_injection(code)
+    if injection_matches:
+        return {
+            "blocked": True,
+            "block_reason": f"Prompt-injection attempt detected (matched: {injection_matches[0]!r})",
+        }
+
+    pii_matches = detect_pii(code)
+    pii_findings = [
+        Finding(
+            severity=Severity.MEDIUM,
+            description=f"Possible {m['type']} found in submitted code (value not logged)",
+            line_hint=f"line {m['line']}",
+        )
+        for m in pii_matches
+    ]
+    return {"blocked": False, "pii_findings": pii_findings or None}
+
+
+def route_after_guardrail(state: ReviewState) -> list[str]:
+    return ["aggregate"] if state["blocked"] else ["supervisor"]
 
 
 @traced("supervisor")
@@ -71,6 +110,14 @@ def route_to_specialists(state: ReviewState) -> list[str]:
 
 @traced("aggregate")
 def aggregate_node(state: ReviewState) -> dict:
+    if state["blocked"]:
+        final = AggregatedReview(
+            blocked=True,
+            block_reason=state["block_reason"],
+            overall_summary=f"Review blocked by guardrail: {state['block_reason']}",
+        )
+        return {"final_review": final}
+
     # Loops over SPECIALISTS instead of naming each one: adding a 4th
     # specialist means this function needs zero changes, as long as its
     # field exists on AggregatedReview (schemas.py).
@@ -85,18 +132,21 @@ def aggregate_node(state: ReviewState) -> dict:
 
     final = AggregatedReview(
         **findings_kwargs,
+        pii_findings=state.get("pii_findings"),
         overall_summary=" | ".join(summary_parts) if summary_parts else "No specialists were run.",
     )
     return {"final_review": final}
 
 
 graph_builder = StateGraph(ReviewState)
+graph_builder.add_node("guardrail", guardrail_node)
 graph_builder.add_node("supervisor", supervisor_node)
 for _specialist in SPECIALISTS:
     graph_builder.add_node(_specialist.node_name, make_specialist_node(_specialist))
 graph_builder.add_node("aggregate", aggregate_node)
 
-graph_builder.add_edge(START, "supervisor")
+graph_builder.add_edge(START, "guardrail")
+graph_builder.add_conditional_edges("guardrail", route_after_guardrail)
 graph_builder.add_conditional_edges("supervisor", route_to_specialists)
 for _specialist in SPECIALISTS:
     graph_builder.add_edge(_specialist.node_name, "aggregate")
@@ -106,7 +156,14 @@ graph = graph_builder.compile()
 
 
 def run_review(code: str) -> AggregatedReview:
-    initial_state = {"code": code, "routing_decision": None, "final_review": None}
+    initial_state = {
+        "code": code,
+        "blocked": None,
+        "block_reason": None,
+        "pii_findings": None,
+        "routing_decision": None,
+        "final_review": None,
+    }
     for _specialist in SPECIALISTS:
         initial_state[f"{_specialist.name}_result"] = None
 
