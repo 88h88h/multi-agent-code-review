@@ -10,6 +10,15 @@ A new agent version can't ship unless it scores at or above the previous
 version on a labeled evaluation set — the same discipline a test suite
 enforces on a normal codebase, applied to agent behavior instead.
 
+## See it in action
+
+No setup required — this is a real review the system posted on a real PR:
+**[PR #1: the actual multi-agent review comment](https://github.com/88h88h/multi-agent-code-review/pull/1#issuecomment-5359526439)**.
+It correctly found zero security issues, flagged a genuinely untested error
+branch using real `pytest --cov` data (not a guess), and caught a real
+style issue — then only posted after an explicit human-approval step, not
+automatically. See "GitHub PR integration" below for how it works.
+
 ## Status: actively in progress
 
 This is a real, incrementally-built system, not a finished showcase — commit
